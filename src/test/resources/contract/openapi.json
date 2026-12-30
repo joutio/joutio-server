@@ -4403,6 +4403,18 @@
         "operationId": "challenges",
         "parameters": [
           {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EXPIRY",
+                "RECENT"
+              ]
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,

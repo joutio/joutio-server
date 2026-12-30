@@ -39,8 +39,11 @@ public class ChallengesScreenService {
     private final PlayerCardService cards;
     private final TopicItemService topics;
 
-    public ChallengesScreen of(PlayerIdentifier me, int page, int size) {
-        Page<Challenge> received = challenges.received(me, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+    public ChallengesScreen of(PlayerIdentifier me, ChallengeSort sort, int page, int size) {
+        Page<Challenge> received = challenges.received(me, PageRequest.of(page, size, switch (sort) {
+            case EXPIRY -> Sort.by("expiresAt");
+            case RECENT -> Sort.by("createdAt").descending();
+        }));
         List<Challenge> sent = challenges.sent(me);
         List<Challenge> accepted = challenges.accepted(me);
         List<Room> waiting = rooms.waiting(me).stream()

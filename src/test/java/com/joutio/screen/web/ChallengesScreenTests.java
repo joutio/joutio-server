@@ -74,7 +74,7 @@ class ChallengesScreenTests extends PlayersScreenTestSupport {
     }
 
     @Test
-    void theReceivedOnesArePagedNewestFirst() throws Exception {
+    void theReceivedOnesArePagedSoonestToExpireFirst() throws Exception {
         PlayerIdentifier me = player();
         challenges.issue(player(), me, topic("Rome"), null);
         challenges.issue(player(), me, topic("Jazz"), null);
@@ -82,9 +82,19 @@ class ChallengesScreenTests extends PlayersScreenTestSupport {
         JsonNode received = screen(me, "challenges?size=1").path("received");
 
         assertThat(received.path("totalElements").asInt()).isEqualTo(2);
-        assertThat(received.path("content")).extracting(it -> it.path("topic").path("name").asString()).containsExactly("Jazz");
+        assertThat(received.path("content")).extracting(it -> it.path("topic").path("name").asString()).containsExactly("Rome");
         assertThat(screen(me, "challenges?size=1&page=1").path("received").path("content")).extracting(it -> it.path("topic").path("name").asString())
-                .containsExactly("Rome");
+                .containsExactly("Jazz");
+    }
+
+    @Test
+    void theReceivedOnesCanBeSortedNewestFirst() throws Exception {
+        PlayerIdentifier me = player();
+        challenges.issue(player(), me, topic("Rome"), null);
+        challenges.issue(player(), me, topic("Jazz"), null);
+
+        assertThat(screen(me, "challenges?sort=RECENT").path("received").path("content")).extracting(it -> it.path("topic").path("name").asString())
+                .containsExactly("Jazz", "Rome");
     }
 
     @Test

@@ -1,3 +1,9 @@
+## [0.1.0](https://github.com/joutio/joutio-server/compare/v0.0.1...v0.1.0) (2026-12-30)
+
+### Features
+
+* sort the followed players by presence and measure the activity of the game ([afeecd8](https://github.com/joutio/joutio-server/commit/afeecd8a7adb960690f360f4654576238f948be4))
+
 ## [0.0.1](https://github.com/joutio/joutio-server/compare/v0.0.0...v0.0.1) (2026-12-30)
 
 ### Bug Fixes

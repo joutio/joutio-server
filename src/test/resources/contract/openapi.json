@@ -1857,6 +1857,70 @@
         }
       }
     },
+    "/api/games/{gameId}/result/presence": {
+      "put": {
+        "tags": [
+          "game-result-controller"
+        ],
+        "operationId": "enterResult",
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problème RFC 7807",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "game-result-controller"
+        ],
+        "operationId": "leaveResult",
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problème RFC 7807",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games/{gameId}/forfeit": {
       "put": {
         "tags": [
@@ -11542,6 +11606,7 @@
           "me",
           "myScore",
           "opponent",
+          "opponentPresent",
           "opponentScore",
           "outcome",
           "reward",
@@ -11594,6 +11659,9 @@
                 "$ref": "#/components/schemas/DuelPlayerCard"
               }
             ]
+          },
+          "opponentPresent": {
+            "type": "boolean"
           },
           "botDifficulty": {
             "type": "string",

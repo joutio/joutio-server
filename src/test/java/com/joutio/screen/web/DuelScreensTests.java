@@ -39,6 +39,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -357,5 +358,23 @@ class DuelScreensTests {
         await().until(() -> players.find(bob).isEmpty());
         assertThat(shown(ada, "games", game.id()).path("opponent").isNull()).isTrue();
         assertThat(shownResult(ada, game).path("opponent").isNull()).isTrue();
+    }
+
+    MvcTestResult presence(HttpMethod method, PlayerIdentifier me, GameIdentifier game) {
+        return mvc.method(method).uri("/api/games/{id}/result/presence", game.id()).with(jwt().jwt(it -> it.subject(me.id().toString()))).exchange();
+    }
+
+    @Test
+    void theResultTellsWhetherTheOpponentIsStillThere() throws Exception {
+        GameIdentifier game = duel();
+        games.forfeit(game, bob);
+        assertThat(shownResult(ada, game).path("opponentPresent").asBoolean()).isFalse();
+        assertThat(presence(HttpMethod.PUT, bob, game)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(shownResult(ada, game).path("opponentPresent").asBoolean()).isTrue();
+        assertThat(shownResult(bob, game).path("opponentPresent").asBoolean()).isFalse();
+        assertThat(presence(HttpMethod.DELETE, bob, game)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(shownResult(ada, game).path("opponentPresent").asBoolean()).isFalse();
+        assertThat(presence(HttpMethod.PUT, eve, game)).hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.type").isEqualTo("urn:joutio:game:participantNotInGame");
     }
 }

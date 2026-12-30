@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 
 import com.joutio.game.GameFixtures;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.service.GameResultService;
 import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.GameStatus;
 import com.joutio.identity.identifier.AccountIdentifier;
@@ -69,6 +70,7 @@ class TwoServersTests {
     @Autowired AccountService accounts;
     @Autowired BlockService blocks;
     @Autowired GameService games;
+    @Autowired GameResultService results;
     @Autowired VisitService visits;
 
     ConfigurableApplicationContext other;
@@ -215,5 +217,21 @@ class TwoServersTests {
         assertThat(jdbc.sql("select count(*) from server").query(Integer.class).single()).isEqualTo(2);
         other.close();
         assertThat(jdbc.sql("select count(*) from server").query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void theResultShowsAnOpponentConnectedToTheOtherServer() throws Exception {
+        StompSession adasDevice = connect(ada, first);
+        StompSession bobsDevice = connect(bob, second);
+        GameIdentifier game = games.create(GameFixtures.PLAYED, GameFixtures.opponents(ada, bob), GameFixtures.questions());
+        games.forfeit(game, bob);
+        other.getBean(GameResultService.class).enter(game, bob);
+        results.enter(game, ada);
+        assertThat(results.present(game, bob)).isTrue();
+        var onAda = listen(adasDevice, "feed");
+        bobsDevice.disconnect();
+        await().atMost(Duration.ofSeconds(6)).until(() -> !results.present(game, bob));
+        await().atMost(Duration.ofSeconds(3)).until(() -> onAda.stream().anyMatch(it -> it.get("type").equals("GAMES")));
+        adasDevice.disconnect();
     }
 }

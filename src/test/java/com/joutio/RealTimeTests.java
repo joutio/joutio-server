@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.given;
 
 import com.joutio.game.GameFixtures;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.service.GameResultService;
 import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.CancelReason;
 import com.joutio.game.valueobject.GameStatus;
@@ -121,6 +122,7 @@ class RealTimeTests {
     @Autowired FollowService follows;
     @Autowired BlockService blocks;
     @Autowired GameService games;
+    @Autowired GameResultService results;
     @Autowired TopicFollowService topicFollows;
     @Autowired TopicService workshop;
     @Autowired QuestionService workshopQuestions;
@@ -670,5 +672,39 @@ class RealTimeTests {
         await().atMost(Duration.ofSeconds(3)).until(() -> visits.online(ada));
         await().atMost(Duration.ofSeconds(16)).until(() -> !visits.online(ada));
         silent.abort();
+    }
+
+    @Test
+    void theOpponentIsToldWhoEntersAndLeavesTheResult() throws Exception {
+        StompSession bobsDevice = connect(bob);
+        GameIdentifier game = finishedDuel();
+        var onBob = listen(bobsDevice, bob, "feed");
+        results.enter(game, ada);
+        assertThat(onBob.poll(3, TimeUnit.SECONDS)).containsEntry("type", "GAMES").containsEntry("ids", List.of(game.id().toString()));
+        results.leave(game, ada);
+        assertThat(onBob.poll(3, TimeUnit.SECONDS)).containsEntry("type", "GAMES").containsEntry("ids", List.of(game.id().toString()));
+        bobsDevice.disconnect();
+    }
+
+    @Test
+    void aCutLongerThanTheGraceLeavesTheResultButABriefOneDoesNot() throws Exception {
+        connect(ada).disconnect();
+        StompSession back = connect(ada);
+        GameIdentifier game = finishedDuel();
+        results.enter(game, ada);
+        back.disconnect();
+        back = connect(ada);
+        Thread.sleep(1500);
+        assertThat(results.present(game, ada)).isTrue();
+        back.disconnect();
+        await().atMost(Duration.ofSeconds(4)).until(() -> !results.present(game, ada));
+    }
+
+    /** Un duel terminé et compté : ses signaux sont déjà partis. */
+    GameIdentifier finishedDuel() {
+        GameIdentifier game = games.create(GameFixtures.PLAYED, GameFixtures.opponents(ada, bob), GameFixtures.questions());
+        games.forfeit(game, bob);
+        await().atMost(Duration.ofSeconds(5)).until(() -> jdbc.sql("select count(*) from event_publication where completion_date is null").query(Long.class).single() == 0);
+        return game;
     }
 }

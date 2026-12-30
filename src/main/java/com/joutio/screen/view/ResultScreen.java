@@ -25,12 +25,13 @@ import org.jspecify.annotations.Nullable;
  * {@code GAME_REWARD} fait alors relire l'écran.
  *
  * @param opponent  l'adversaire, {@code null} si son compte est supprimé
+ * @param opponentPresent l'adversaire regarde encore ce résultat
  * @param streakDay la série atteinte quand ce duel ouvre un jour joué du lecteur
  * @param rounds    les manches closes, dans l'ordre
  */
 public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable PlayerIdentifier forfeiterId,
                            @Nullable CancelReason cancelReason, TopicItem topic, DuelPlayerCard me,
-                           @Nullable DuelPlayerCard opponent, @Nullable BotDifficulty botDifficulty, int myScore,
+                           @Nullable DuelPlayerCard opponent, boolean opponentPresent, @Nullable BotDifficulty botDifficulty, int myScore,
                            int opponentScore, Tally tally, @Nullable Reward reward, @Nullable Elo elo,
                            @Nullable Mastery mastery, List<BadgeItem> badges, @Nullable Streaks streaks,
                            @Nullable Integer streakDay, List<ReviewRound> rounds) {
@@ -63,7 +64,7 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
     public record Counted(DuelReward reward, @Nullable DuelReward opponentReward, PlayerProgress progress,
                           TopicProgress topicProgress, Streaks streaks) {}
 
-    public static ResultScreen of(Game game, PlayerIdentifier reader,
+    public static ResultScreen of(Game game, PlayerIdentifier reader, boolean opponentPresent,
                                   Map<PlayerIdentifier, DuelPlayerCard> cards, Language language, @Nullable Counted counted) {
         Seat me = game.seatOf(reader);
         PlayedTopic topic = game.playedTopic();
@@ -85,7 +86,8 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
         }
         return new ResultScreen(game.getId(), game.outcomeFor(reader),
                 game.getForfeiter() == null ? null : game.getForfeiter().getId(), game.getCancelReason(),
-                TopicItem.of(topic, language), cards.get(reader), cards.get(opponent), game.getBot(), game.score(me),
+                TopicItem.of(topic, language), cards.get(reader), cards.get(opponent),
+                opponentPresent, game.getBot(), game.score(me),
                 game.score(me.other()), tallyOf(closed, me), reward, elo, mastery, badges, streaks, streakDay,
                 closed.stream().map(it -> ReviewRound.of(it, me, language)).toList());
     }

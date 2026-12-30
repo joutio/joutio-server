@@ -2,6 +2,7 @@ package com.joutio.screen.service;
 
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.service.GameResultService;
 import com.joutio.game.service.GameService;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ResultScreenService {
 
     private final GameService games;
+    private final GameResultService results;
     private final PlayerService players;
     private final PlayerProgressService progress;
     private final TopicProgressService topicProgress;
@@ -38,7 +40,7 @@ public class ResultScreenService {
                 .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:game:notFound", "Unknown game"));
         PlayerIdentifier opponent = game.players().stream().filter(it -> !it.equals(me)).findFirst().orElseThrow();
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
-        return ResultScreen.of(game, me, duelPlayers.cards(game.players()), language, counted(me, opponent, game));
+        return ResultScreen.of(game, me, results.present(id, opponent), duelPlayers.cards(game.players()), language, counted(me, opponent, game));
     }
 
     /** Rien avant le comptage, ni jamais pour un entraînement. */

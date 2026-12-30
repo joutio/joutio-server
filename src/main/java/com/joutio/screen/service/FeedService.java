@@ -4,6 +4,7 @@ import com.joutio.game.event.GameEvent.GameCancelled;
 import com.joutio.game.event.GameEvent.GameCreated;
 import com.joutio.game.event.GameEvent.GameEnded;
 import com.joutio.game.event.GameEvent;
+import com.joutio.game.event.GameResultEvent;
 import com.joutio.identity.event.AccountEvent.AccountBirthDateUpdated;
 import com.joutio.identity.event.AccountEvent.AccountPremiumExpired;
 import com.joutio.identity.event.AccountEvent.AccountPremiumGranted;
@@ -164,6 +165,12 @@ class FeedService {
     @TransactionalEventListener({GameCreated.class, GameEnded.class, GameCancelled.class})
     void on(GameEvent event) {
         event.players().forEach(player -> signal(player, Type.GAMES, event.game().id()));
+    }
+
+    /** L'autre joueur seul : son écran de résultat dit qui est là. */
+    @TransactionalEventListener
+    void on(GameResultEvent event) {
+        signal(event.opponent(), Type.GAMES, event.game().id());
     }
 
     @TransactionalEventListener

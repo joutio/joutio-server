@@ -26,6 +26,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -41,6 +42,7 @@ class MediaControllerTests {
     @Autowired MockMvcTester mvc;
     @Autowired AccountService accounts;
     @Autowired S3Client s3;
+    @Autowired JdbcClient jdbc;
     @Autowired PlayerService players;
 
     final UUID ada = UUID.randomUUID();
@@ -48,6 +50,7 @@ class MediaControllerTests {
     @BeforeEach
     void register() {
         MinioTestcontainersConfiguration.emptyBucket(s3);
+        jdbc.sql("delete from media_asset").update();
         accounts.register(new AccountIdentifier(ada), new Email(ada + "@joutio.test"), null);
     }
 

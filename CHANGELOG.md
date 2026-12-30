@@ -1,3 +1,9 @@
+## [0.3.0](https://github.com/joutio/joutio-server/compare/v0.2.0...v0.3.0) (2026-12-30)
+
+### Features
+
+* sort the received challenges by expiry or by date ([a0612fb](https://github.com/joutio/joutio-server/commit/a0612fb03a6cb0671754538b849fdd13aa65bd8c))
+
 ## [0.2.0](https://github.com/joutio/joutio-server/compare/v0.1.0...v0.2.0) (2026-12-30)
 
 ### Features

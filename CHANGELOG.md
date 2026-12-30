@@ -1,3 +1,9 @@
+## [0.4.0](https://github.com/joutio/joutio-server/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+### Features
+
+* **game:** tell each player whether the other still watches the result ([fa7b9e9](https://github.com/joutio/joutio-server/commit/fa7b9e9290fd53bb2398706b3d40537d899f6337))
+
 ## [0.3.0](https://github.com/joutio/joutio-server/compare/v0.2.0...v0.3.0) (2026-12-30)
 
 ### Features

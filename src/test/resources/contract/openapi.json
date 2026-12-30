@@ -3981,6 +3981,26 @@
         }
       }
     },
+    "/api/screens/profile/collection": {
+      "get": {
+        "tags": [
+          "collection-screen-controller"
+        ],
+        "operationId": "collection",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionScreen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/screens/profile/edit": {
       "get": {
         "tags": [
@@ -10474,16 +10494,86 @@
           }
         }
       },
-      "MicahRewardItem": {
+      "ArticleItem": {
+        "required": [
+          "acquisitions",
+          "avatarStyle",
+          "code",
+          "condition",
+          "type",
+          "usable"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MICAH_AVATAR"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "AVATAR_STYLE"
+            ]
+          },
+          "avatarStyle": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BASE",
+              "MICAH",
+              "LORELEI",
+              "NOTIONISTS"
+            ]
+          },
+          "acquisitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleItemAcquisition"
+            }
+          },
+          "condition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ArticleItemCondition"
+              }
+            ]
+          },
+          "usable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ArticleItemAcquisition": {
+        "required": [
+          "acquiredAt",
+          "origin"
+        ],
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "enum": [
+              "BADGE"
+            ]
+          },
+          "acquiredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ArticleItemCondition": {
         "required": [
           "code",
-          "earnedAt",
+          "family",
+          "metric",
           "progress",
           "target",
           "tier",
-          "type",
-          "unlocked",
-          "worn"
+          "type"
         ],
         "type": "object",
         "properties": {
@@ -10515,6 +10605,24 @@
               "FEAT"
             ]
           },
+          "family": {
+            "type": "string",
+            "enum": [
+              "VOLUME",
+              "VICTORY",
+              "MASTERY",
+              "EXPLOIT",
+              "SERIES",
+              "ASSIDUITY",
+              "SOCIAL",
+              "CHALLENGES",
+              "VISION",
+              "PRECISION",
+              "SPEED",
+              "EXPLORATION",
+              "COLLECTION"
+            ]
+          },
           "tier": {
             "type": "string",
             "enum": [
@@ -10527,6 +10635,24 @@
               "DIAMANT"
             ]
           },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "HUMAN_DUELS",
+              "HUMAN_WINS",
+              "TOPIC_MASTERY",
+              "DISTINCT_TOPICS",
+              "WIN_STREAK",
+              "PERFECT_DUELS",
+              "FAST_ANSWERS",
+              "DAILY_STREAK",
+              "FOLLOWERS_GAINED",
+              "CHALLENGES_SENT",
+              "IMAGE_CORRECT",
+              "EARNED_BADGES",
+              "ONE_SHOT"
+            ]
+          },
           "target": {
             "type": "integer",
             "format": "int32"
@@ -10534,17 +10660,20 @@
           "progress": {
             "type": "integer",
             "format": "int32"
-          },
-          "earnedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "unlocked": {
-            "type": "boolean"
-          },
-          "worn": {
-            "type": "boolean"
+          }
+        }
+      },
+      "CollectionScreen": {
+        "required": [
+          "articles"
+        ],
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleItem"
+            }
           }
         }
       },
@@ -10554,7 +10683,6 @@
           "days",
           "from",
           "longestStreak",
-          "micah",
           "to",
           "totalActiveDays"
         ],
@@ -10585,9 +10713,6 @@
             "items": {
               "$ref": "#/components/schemas/ActivityDay"
             }
-          },
-          "micah": {
-            "$ref": "#/components/schemas/MicahRewardItem"
           }
         }
       },
@@ -11469,6 +11594,7 @@
       },
       "BadgeItem": {
         "required": [
+          "articles",
           "code",
           "family",
           "metric",
@@ -11566,6 +11692,15 @@
                 "$ref": "#/components/schemas/NextBadgeItem"
               }
             ]
+          },
+          "articles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MICAH_AVATAR"
+              ]
+            }
           }
         }
       },
@@ -12229,16 +12364,19 @@
       },
       "AvatarScreen": {
         "required": [
-          "locker",
-          "micah"
+          "articles",
+          "locker"
         ],
         "type": "object",
         "properties": {
           "locker": {
             "$ref": "#/components/schemas/PlayerLocker"
           },
-          "micah": {
-            "$ref": "#/components/schemas/MicahRewardItem"
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleItem"
+            }
           }
         }
       },
@@ -12288,7 +12426,6 @@
           "avatar",
           "playerId",
           "premium",
-          "rewarded",
           "styles",
           "title",
           "version"
@@ -12296,7 +12433,8 @@
         "type": "object",
         "properties": {
           "playerId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "avatar": {
             "nullable": true,
@@ -12313,19 +12451,6 @@
                 "$ref": "#/components/schemas/EquippedTitle"
               }
             ]
-          },
-          "rewarded": {
-            "uniqueItems": true,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "BASE",
-                "MICAH",
-                "LORELEI",
-                "NOTIONISTS"
-              ]
-            }
           },
           "premium": {
             "type": "boolean"

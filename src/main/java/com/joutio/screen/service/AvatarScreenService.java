@@ -4,19 +4,20 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.aggregate.PlayerProgress;
 import com.joutio.progression.service.LockerService;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.service.PossessionService;
+import com.joutio.progression.valueobject.Article;
+import com.joutio.progression.valueobject.ArticleType;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.AvatarStyle;
-import com.joutio.progression.valueobject.BadgeRung;
+import com.joutio.screen.view.ArticleItem;
 import com.joutio.screen.view.AvatarScreen;
 import com.joutio.screen.view.EquippedTitle;
 import com.joutio.screen.view.LockerStylesStyleAccess;
-import com.joutio.screen.view.MicahRewardItem;
 import com.joutio.screen.view.PlayerAvatar;
 import com.joutio.screen.view.PlayerLocker;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -30,33 +31,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class AvatarScreenService {
 
     private final LockerService lockers;
-    private final PlayerProgressService progress;
+    private final PossessionService possessions;
+    private final CollectionScreenService collection;
     private final AccountService accounts;
 
     public AvatarScreen of(PlayerIdentifier me) {
         Optional<Locker> locker = lockers.find(me);
-        PlayerProgress played = progress.of(me);
         boolean premium = accounts.premium(new AccountIdentifier(me.id()));
-        boolean unlocked = played.micahUnlocked();
+        Set<Article> owned = possessions.articles(me);
         Optional<Avatar> avatar = locker.flatMap(Locker::avatar);
         PlayerLocker shown = new PlayerLocker(me,
                 avatar.map(PlayerAvatar::of).orElse(null),
                 locker.flatMap(Locker::title).map(title -> new EquippedTitle(title.topic(), title.tier().name())).orElse(null),
-                unlocked ? Set.of(PlayerAvatar.Style.MICAH) : Set.of(),
                 premium,
                 Arrays.stream(AvatarStyle.values())
-                        .map(style -> new LockerStylesStyleAccess(PlayerAvatar.Style.valueOf(style.name()), style.state(premium, unlocked)))
+                        .map(style -> new LockerStylesStyleAccess(PlayerAvatar.Style.valueOf(style.name()), style.state(premium, owned)))
                         .toList(),
                 locker.map(Locker::getVersion).orElse(-1L));
-        return new AvatarScreen(shown, micah(me));
-    }
-
-    /** La récompense Micah, aussi montrée par la Série. La progression est la série en cours, même une fois le palier gagné. */
-    public MicahRewardItem micah(PlayerIdentifier me) {
-        PlayerProgress played = progress.of(me);
-        boolean worn = lockers.find(me).flatMap(Locker::avatar).map(it -> it.style() == AvatarStyle.MICAH).orElse(false);
-        BadgeRung rung = PlayerProgress.MICAH_REWARD;
-        return new MicahRewardItem(rung.badge(), rung.badge().type(), rung.tier(), rung.target(),
-                Math.min(progress.dayStreak(me), rung.target()), played.getBadges().get(rung), played.micahUnlocked(), worn);
+        List<ArticleItem> styles = collection.articles(me).stream().filter(it -> it.type() == ArticleType.AVATAR_STYLE).toList();
+        return new AvatarScreen(shown, styles);
     }
 }

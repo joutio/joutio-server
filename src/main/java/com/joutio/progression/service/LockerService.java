@@ -33,14 +33,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class LockerService {
 
     private final Lockers lockers;
-    private final PlayerProgressService progress;
+    private final PossessionService possessions;
     private final TopicProgressService topics;
     private final AccountService accounts;
 
     public void wearAvatar(PlayerIdentifier player, Avatar avatar) {
         boolean premium = accounts.premium(new AccountIdentifier(player.id()));
-        boolean micahUnlocked = progress.of(player).micahUnlocked();
-        lockers.save(locker(player).wearAvatar(avatar, premium, micahUnlocked));
+        lockers.save(locker(player).wearAvatar(avatar, premium, possessions.articles(player)));
     }
 
     public void takeOffAvatar(PlayerIdentifier player) {

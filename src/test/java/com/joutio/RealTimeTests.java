@@ -7,6 +7,11 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
+import com.joutio.progression.valueobject.BadgeTier;
+import com.joutio.progression.valueobject.BadgeRung;
+import com.joutio.progression.valueobject.Badge;
+import com.joutio.progression.identifier.PlayerProgressIdentifier;
+import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
 import com.joutio.game.GameFixtures;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.game.service.GameResultService;
@@ -706,5 +711,16 @@ class RealTimeTests {
         games.forfeit(game, bob);
         await().atMost(Duration.ofSeconds(5)).until(() -> jdbc.sql("select count(*) from event_publication where completion_date is null").query(Long.class).single() == 0);
         return game;
+    }
+
+    @Test
+    void anAcquiredArticleSignalsThePlayer() throws Exception {
+        StompSession device = connect(ada);
+        var feed = listen(device, ada, "feed");
+        BadgeRung rung = new BadgeRung(Badge.ASSIDUITY, BadgeTier.BRONZE);
+        transactions.executeWithoutResult(status -> events.publishEvent(new BadgeEarned(new PlayerProgressIdentifier(UUID.randomUUID()), ada, rung)));
+        List<Object> types = List.of(feed.poll(3, TimeUnit.SECONDS).get("type"), feed.poll(3, TimeUnit.SECONDS).get("type"));
+        assertThat(types).containsExactlyInAnyOrder("PROGRESSION", "LOCKER");
+        device.disconnect();
     }
 }

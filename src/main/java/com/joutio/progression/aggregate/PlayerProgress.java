@@ -4,7 +4,6 @@ import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
-import com.joutio.progression.event.PlayerProgressEvent.RewardUnlocked;
 import com.joutio.progression.identifier.PlayerProgressIdentifier;
 import com.joutio.progression.valueobject.Badge;
 import com.joutio.progression.valueobject.BadgeMetric;
@@ -39,8 +38,6 @@ public class PlayerProgress extends AbstractAggregateRoot<PlayerProgress> implem
     private static final int K = 20;
     private static final int LIGHTNING = 5;
     private static final int STREAK_MASTER = 10;
-    /** Le palier qui ouvre le style d'avatar Micah. */
-    public static final BadgeRung MICAH_REWARD = new BadgeRung(Badge.ASSIDUITY, BadgeTier.BRONZE);
 
     private final PlayerProgressIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
@@ -139,10 +136,6 @@ public class PlayerProgress extends AbstractAggregateRoot<PlayerProgress> implem
         return lastActiveDay == null || lastActiveDay.isBefore(today.minusDays(1)) ? 0 : dayStreak;
     }
 
-    public boolean micahUnlocked() {
-        return badges.containsKey(MICAH_REWARD);
-    }
-
     public int value(BadgeMetric metric, TopicTally topics) {
         return switch (metric) {
             case HUMAN_DUELS -> wins + draws + losses;
@@ -174,11 +167,7 @@ public class PlayerProgress extends AbstractAggregateRoot<PlayerProgress> implem
                 boolean reached = granted.contains(rung) || badge.type() == BadgeType.LADDER && value(badge.metric(), topics) >= rung.target();
                 if (reached && badges.putIfAbsent(rung, now) == null) {
                     earned.add(rung);
-                    registerEvent(new BadgeEarned(id, player.getId(), rung));
-                    if (rung.equals(MICAH_REWARD)) {
-                        registerEvent(new RewardUnlocked(id, player.getId()));
-                    }
-                }
+                    registerEvent(new BadgeEarned(id, player.getId(), rung));                }
             }
         }
         return earned;

@@ -8,6 +8,7 @@ import com.joutio.progression.event.LockerEvent.PlayerAvatarTakenOff;
 import com.joutio.progression.event.LockerEvent.PlayerAvatarWorn;
 import com.joutio.progression.event.LockerEvent.PlayerTitleTakenOff;
 import com.joutio.progression.event.LockerEvent.PlayerTitleWorn;
+import com.joutio.progression.valueobject.Article;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.AvatarStyle;
 import com.joutio.progression.valueobject.AvatarStyleState;
@@ -33,6 +34,8 @@ class LockerTests {
     static final Avatar LORELEI = new Avatar(AvatarStyle.LORELEI, Map.of());
     static final Avatar NOTIONISTS = new Avatar(AvatarStyle.NOTIONISTS, Map.of());
 
+    static final Set<Article> OWNED = Set.of(Article.MICAH_AVATAR);
+
     final Locker locker = new Locker(new PlayerIdentifier(UUID.randomUUID()));
     final TopicIdentifier topic = new TopicIdentifier(UUID.randomUUID());
 
@@ -55,20 +58,20 @@ class LockerTests {
     @Test
     void eachStyleHasItsCondition() {
         assertThat(AvatarStyle.values()).containsExactly(AvatarStyle.BASE, AvatarStyle.MICAH, AvatarStyle.LORELEI, AvatarStyle.NOTIONISTS);
-        assertThat(AvatarStyle.BASE.state(false, false)).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.MICAH.state(false, false)).isEqualTo(AvatarStyleState.REWARD_LOCKED);
-        assertThat(AvatarStyle.MICAH.state(false, true)).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.MICAH.state(true, false)).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.LORELEI.state(false, true)).isEqualTo(AvatarStyleState.PREMIUM_LOCKED);
-        assertThat(AvatarStyle.NOTIONISTS.state(false, true)).isEqualTo(AvatarStyleState.PREMIUM_LOCKED);
+        assertThat(AvatarStyle.BASE.state(false, Set.of())).isEqualTo(AvatarStyleState.AVAILABLE);
+        assertThat(AvatarStyle.MICAH.state(false, Set.of())).isEqualTo(AvatarStyleState.REWARD_LOCKED);
+        assertThat(AvatarStyle.MICAH.state(false, OWNED)).isEqualTo(AvatarStyleState.AVAILABLE);
+        assertThat(AvatarStyle.MICAH.state(true, Set.of())).isEqualTo(AvatarStyleState.AVAILABLE);
+        assertThat(AvatarStyle.LORELEI.state(false, OWNED)).isEqualTo(AvatarStyleState.PREMIUM_LOCKED);
+        assertThat(AvatarStyle.NOTIONISTS.state(false, OWNED)).isEqualTo(AvatarStyleState.PREMIUM_LOCKED);
 
-        locker.wearAvatar(BASE, false, false);
-        refused(() -> locker.wearAvatar(MICAH, false, false), "authorization:micahLocked", 403);
-        refused(() -> locker.wearAvatar(LORELEI, false, true), "authorization:premiumRequired", 403);
-        refused(() -> locker.wearAvatar(NOTIONISTS, false, true), "authorization:premiumRequired", 403);
-        locker.wearAvatar(MICAH, false, true);
-        locker.wearAvatar(LORELEI, true, false);
-        locker.wearAvatar(NOTIONISTS, true, false);
+        locker.wearAvatar(BASE, false, Set.of());
+        refused(() -> locker.wearAvatar(MICAH, false, Set.of()), "authorization:articleLocked", 403);
+        refused(() -> locker.wearAvatar(LORELEI, false, OWNED), "authorization:premiumRequired", 403);
+        refused(() -> locker.wearAvatar(NOTIONISTS, false, OWNED), "authorization:premiumRequired", 403);
+        locker.wearAvatar(MICAH, false, OWNED);
+        locker.wearAvatar(LORELEI, true, Set.of());
+        locker.wearAvatar(NOTIONISTS, true, Set.of());
         assertThat(locker.avatar()).contains(NOTIONISTS);
     }
 
@@ -111,12 +114,12 @@ class LockerTests {
         locker.takeOffAvatar().takeOffTitle();
         assertThat(events()).isEmpty();
 
-        locker.wearAvatar(MICAH, false, true).wearTitle(new WornTitle(topic, TitleTier.FER), Set.of(TitleTier.FER));
+        locker.wearAvatar(MICAH, false, OWNED).wearTitle(new WornTitle(topic, TitleTier.FER), Set.of(TitleTier.FER));
         assertThat(events()).hasExactlyElementsOfTypes(PlayerAvatarWorn.class, PlayerTitleWorn.class);
         forgetEvents();
 
         // Même si le droit a disparu : ni badge ni Premium, plus de palier.
-        locker.wearAvatar(MICAH, false, false).wearTitle(new WornTitle(topic, TitleTier.FER), Set.of());
+        locker.wearAvatar(MICAH, false, Set.of()).wearTitle(new WornTitle(topic, TitleTier.FER), Set.of());
         assertThat(events()).isEmpty();
 
         locker.takeOffAvatar().takeOffTitle();

@@ -87,12 +87,15 @@ class AvatarScreensTests {
         assertThat(result).hasStatus(status).bodyJson().extractingPath("$.type").isEqualTo("urn:joutio:" + code);
     }
 
-    /** Sept jours d'affilée jusqu'à aujourd'hui : le badge d'assiduité bronze. */
+    /** Sept jours d'affilée jusqu'à aujourd'hui : le badge d'assiduité bronze et son article. */
     void assiduous(PlayerIdentifier player) {
         UUID progress = UUID.randomUUID();
         jdbc.sql("insert into player_progress (id, player, rating, peak_rating, rated_games, wins, draws, losses, win_streak, best_win_streak, best_score, perfect_duels, fast_answers, illustrated_answers, day_streak, best_day_streak, last_active_day, version) values (?, ?, 200, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9, ?, 0)")
                 .params(progress, player.id(), LocalDate.now(ZoneId.of("Europe/Paris"))).update();
         jdbc.sql("insert into player_progress_badges (player_progress_id, badge, tier, earned_at) values (?, 'ASSIDUITY', 'BRONZE', now())").param(progress).update();
+        UUID possession = UUID.randomUUID();
+        jdbc.sql("insert into possession (id, player, article, version) values (?, ?, 'MICAH_AVATAR', 0)").params(possession, player.id()).update();
+        jdbc.sql("insert into possession_origins (possession_id, origin, acquired_at) values (?, 'BADGE', now())").param(possession).update();
     }
 
     void reached(PlayerIdentifier player, String tier) {
@@ -102,41 +105,53 @@ class AvatarScreensTests {
     }
 
     @Test
-    void anEmptyLockerShowsEveryStyleAndTheMicahReward() throws Exception {
+    void anEmptyLockerShowsEveryStyleAndTheArticlesToUnlock() throws Exception {
         JsonNode screen = shown(ada, "avatar");
         JsonNode locker = screen.path("locker");
         assertThat(locker.path("playerId").asString()).isEqualTo(ada.id().toString());
         assertThat(locker.path("avatar").isNull()).isTrue();
         assertThat(locker.path("title").isNull()).isTrue();
         assertThat(locker.path("premium").asBoolean()).isFalse();
-        assertThat(locker.path("rewarded")).isEmpty();
         assertThat(locker.path("version").asLong()).isEqualTo(-1);
         assertThat(locker.path("styles")).extracting(it -> it.path("style").asString() + " " + it.path("state").asString())
                 .containsExactly("BASE AVAILABLE", "MICAH REWARD_LOCKED", "LORELEI PREMIUM_LOCKED", "NOTIONISTS PREMIUM_LOCKED");
-        JsonNode micah = screen.path("micah");
-        assertThat(micah.path("code").asString()).isEqualTo("ASSIDUITY");
-        assertThat(micah.path("type").asString()).isEqualTo("LADDER");
-        assertThat(micah.path("tier").asString()).isEqualTo("BRONZE");
-        assertThat(micah.path("target").asInt()).isEqualTo(7);
-        assertThat(micah.path("progress").asInt()).isZero();
-        assertThat(micah.path("earnedAt").isNull()).isTrue();
-        assertThat(micah.path("unlocked").asBoolean()).isFalse();
-        assertThat(micah.path("worn").asBoolean()).isFalse();
+        JsonNode article = screen.path("articles").path(0);
+        assertThat(article.path("code").asString()).isEqualTo("MICAH_AVATAR");
+        assertThat(article.path("type").asString()).isEqualTo("AVATAR_STYLE");
+        assertThat(article.path("avatarStyle").asString()).isEqualTo("MICAH");
+        assertThat(article.path("acquisitions")).isEmpty();
+        assertThat(article.path("condition").path("code").asString()).isEqualTo("ASSIDUITY");
+        assertThat(article.path("condition").path("type").asString()).isEqualTo("LADDER");
+        assertThat(article.path("condition").path("family").asString()).isEqualTo("ASSIDUITY");
+        assertThat(article.path("condition").path("metric").asString()).isEqualTo("DAILY_STREAK");
+        assertThat(article.path("condition").path("tier").asString()).isEqualTo("BRONZE");
+        assertThat(article.path("condition").path("target").asInt()).isEqualTo(7);
+        assertThat(article.path("condition").path("progress").asInt()).isZero();
+        assertThat(article.path("usable").asBoolean()).isFalse();
     }
 
     @Test
-    void theAssiduityBadgeUnlocksMicah() throws Exception {
+    void anOwnedStyleIsWornAndShownInTheCollection() throws Exception {
         assiduous(ada);
         assertThat(put(ada, "avatar", "{\"style\":\"MICAH\",\"traits\":{\"hair\":\"pixie\"}}")).hasStatus(HttpStatus.NO_CONTENT);
 
         JsonNode screen = shown(ada, "avatar");
         assertThat(screen.path("locker").path("avatar").path("style").asString()).isEqualTo("MICAH");
         assertThat(screen.path("locker").path("avatar").path("traits").path("hair").asString()).isEqualTo("pixie");
-        assertThat(screen.path("locker").path("rewarded")).extracting(JsonNode::asString).containsExactly("MICAH");
-        assertThat(screen.path("micah").path("progress").asInt()).isEqualTo(7);
-        assertThat(screen.path("micah").path("earnedAt").isNull()).isFalse();
-        assertThat(screen.path("micah").path("unlocked").asBoolean()).isTrue();
-        assertThat(screen.path("micah").path("worn").asBoolean()).isTrue();
+        JsonNode article = shown(ada, "profile/collection").path("articles").path(0);
+        assertThat(article).isEqualTo(screen.path("articles").path(0));
+        assertThat(article.path("condition").path("progress").asInt()).isEqualTo(7);
+        assertThat(article.path("acquisitions").path(0).path("origin").asString()).isEqualTo("BADGE");
+        assertThat(article.path("acquisitions").path(0).path("acquiredAt").isNull()).isFalse();
+        assertThat(article.path("usable").asBoolean()).isTrue();
+    }
+
+    @Test
+    void premiumLendsAnArticleWithoutGivingIt() throws Exception {
+        accounts.grantPremium(new AccountIdentifier(ada.id()), PremiumSource.MANUAL, null, AccountIdentifier.SYSTEM);
+        JsonNode article = shown(ada, "profile/collection").path("articles").path(0);
+        assertThat(article.path("usable").asBoolean()).isTrue();
+        assertThat(article.path("acquisitions")).isEmpty();
     }
 
     @Test
@@ -157,7 +172,7 @@ class AvatarScreensTests {
 
     @Test
     void aRefusedChoiceKeepsItsType() {
-        refused(put(ada, "avatar", "{\"style\":\"MICAH\"}"), HttpStatus.FORBIDDEN, "authorization:micahLocked");
+        refused(put(ada, "avatar", "{\"style\":\"MICAH\"}"), HttpStatus.FORBIDDEN, "authorization:articleLocked");
         refused(put(ada, "avatar", "{\"style\":\"LORELEI\"}"), HttpStatus.FORBIDDEN, "authorization:premiumRequired");
         refused(put(ada, "avatar", "{\"style\":\"BASE\",\"traits\":{\"Hair\":\"a\"}}"), HttpStatus.BAD_REQUEST, "profile:avatarTraitsInvalid");
         refused(put(ada, "title", "{\"topicId\":\"" + topic.id() + "\",\"tier\":\"FER\"}"), HttpStatus.BAD_REQUEST, "profile:titleNotEarned");

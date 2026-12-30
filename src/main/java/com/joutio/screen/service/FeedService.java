@@ -39,7 +39,7 @@ import com.joutio.presence.valueobject.PlayerQueue;
 import com.joutio.progression.event.DuelRewardEvent.DuelRecorded;
 import com.joutio.progression.event.LockerEvent;
 import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
-import com.joutio.progression.event.PlayerProgressEvent.RewardUnlocked;
+import com.joutio.progression.event.PossessionEvent;
 import com.joutio.screen.view.FeedSignal.Type;
 import com.joutio.screen.view.FeedSignal;
 import com.joutio.topic.event.QuestionEvent;
@@ -185,8 +185,8 @@ class FeedService {
     }
 
     @TransactionalEventListener
-    void on(RewardUnlocked event) {
-        signal(event.player(), Type.PROGRESSION, Type.LOCKER);
+    void on(PossessionEvent event) {
+        signal(event.player(), Type.LOCKER);
     }
 
     @TransactionalEventListener

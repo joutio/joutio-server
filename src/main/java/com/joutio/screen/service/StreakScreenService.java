@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class StreakScreenService {
 
     private final PlayerProgressService progress;
-    private final AvatarScreenService avatar;
 
     public StreakScreen of(PlayerIdentifier me, @Nullable LocalDate from, @Nullable LocalDate to) {
         ActivityWindow window = progress.window(from, to);
@@ -30,7 +29,6 @@ public class StreakScreenService {
                 progress.activeDays(me),
                 window.from(),
                 window.to(),
-                progress.playedDays(me, window).stream().map(it -> new ActivityDay(it.day(), Math.toIntExact(it.games()))).toList(),
-                avatar.micah(me));
+                progress.playedDays(me, window).stream().map(it -> new ActivityDay(it.day(), Math.toIntExact(it.games()))).toList());
     }
 }

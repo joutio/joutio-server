@@ -210,8 +210,6 @@ class ProfileScreenTests extends PlayersScreenTestSupport {
         assertThat(streak.path("totalActiveDays").asInt()).isEqualTo(3);
         assertThat(streak.path("days")).extracting(it -> it.path("date").asString() + " " + it.path("games").asInt())
                 .containsExactly(today().minusDays(364) + " 1", today() + " 2");
-        assertThat(streak.path("micah").path("unlocked").asBoolean()).isFalse();
-        assertThat(streak.path("micah").path("progress").asInt()).isEqualTo(3);
         JsonNode ended = screen(ada, "profile/streak?to=" + today().minusDays(10));
         assertThat(ended.path("from").asString()).isEqualTo(today().minusDays(374).toString());
     }

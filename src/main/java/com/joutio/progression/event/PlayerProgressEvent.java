@@ -11,8 +11,4 @@ public sealed interface PlayerProgressEvent extends DomainEvent {
 
     PlayerIdentifier player();
 
-    record BadgeEarned(PlayerProgressIdentifier progress, PlayerIdentifier player, BadgeRung rung) implements PlayerProgressEvent {}
-
-    /** Le badge d'assiduité bronze ouvre le style d'avatar Micah. */
-    record RewardUnlocked(PlayerProgressIdentifier progress, PlayerIdentifier player) implements PlayerProgressEvent {}
-}
+    record BadgeEarned(PlayerProgressIdentifier progress, PlayerIdentifier player, BadgeRung rung) implements PlayerProgressEvent {}}

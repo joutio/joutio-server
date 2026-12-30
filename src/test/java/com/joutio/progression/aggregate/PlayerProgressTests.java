@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.game.valueobject.DuelTally;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.event.PlayerProgressEvent.RewardUnlocked;
+import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
 import com.joutio.progression.valueobject.Badge;
 import com.joutio.progression.valueobject.BadgeRung;
 import com.joutio.progression.valueobject.BadgeTier;
@@ -153,14 +153,13 @@ class PlayerProgressTests {
     }
 
     @Test
-    void theAssiduityBronzeAloneUnlocksTheMicahStyle() {
+    void theAssiduityBronzeIsEarnedOnTheSeventhDay() {
+        BadgeEarned bronze = new BadgeEarned(progress.getId(), progress.getPlayer().getId(), rung(Badge.ASSIDUITY, BadgeTier.BRONZE));
         for (int i = 0; i < 6; i++) {
             play(DuelOutcome.WIN, AVERAGE, DAY.plusDays(i));
         }
-        assertThat(progress.micahUnlocked()).isFalse();
-        assertThat(events()).noneMatch(it -> it instanceof RewardUnlocked);
+        assertThat(events()).doesNotContain(bronze);
         play(DuelOutcome.WIN, AVERAGE, DAY.plusDays(6));
-        assertThat(progress.micahUnlocked()).isTrue();
-        assertThat(events()).filteredOn(it -> it instanceof RewardUnlocked).hasSize(1);
+        assertThat(events()).containsOnlyOnce(bronze);
     }
 }

@@ -7,6 +7,7 @@ import com.joutio.progression.event.LockerEvent.PlayerAvatarWorn;
 import com.joutio.progression.event.LockerEvent.PlayerTitleTakenOff;
 import com.joutio.progression.event.LockerEvent.PlayerTitleWorn;
 import com.joutio.progression.identifier.LockerIdentifier;
+import com.joutio.progression.valueobject.Article;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.AvatarStyle;
 import com.joutio.progression.valueobject.WornTitle;
@@ -63,15 +64,15 @@ public class Locker extends AbstractAggregateRoot<Locker> implements AggregateRo
         return titleTopic == null ? Optional.empty() : Optional.of(new WornTitle(titleTopic.getId(), titleTier));
     }
 
-    public Locker wearAvatar(Avatar next, boolean premium, boolean micahUnlocked) {
+    public Locker wearAvatar(Avatar next, boolean premium, Set<Article> owned) {
         if (avatar().equals(Optional.of(next))) {
             return this;
         }
-        switch (next.style().state(premium, micahUnlocked)) {
+        switch (next.style().state(premium, owned)) {
             case AVAILABLE -> {
             }
-            case REWARD_LOCKED -> throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:authorization:micahLocked",
-                    "This avatar style is unlocked by a reward or Premium");
+            case REWARD_LOCKED -> throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:authorization:articleLocked",
+                    "This article is unlocked by a reward or Premium");
             case PREMIUM_LOCKED -> throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:authorization:premiumRequired",
                     "This feature is reserved for Premium accounts");
         }

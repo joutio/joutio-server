@@ -37,11 +37,9 @@ class ContentNoticeController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     ContentNoticeReceipt submit(@RequestAttribute(required = false) @Nullable PlayerIdentifier me,
                                 @Valid @RequestBody SubmitContentNoticeRequest request, HttpServletRequest http) {
-        String forwarded = http.getHeader("X-Forwarded-For");
-        String address = forwarded == null || forwarded.isBlank() ? http.getRemoteAddr() : forwarded.split(",")[0].strip();
         boolean trapped = request.website() != null && !request.website().isBlank();
         return new ContentNoticeReceipt(notices.receive(request.name(), request.email(), request.quality(), request.contentUrl(),
-                request.category(), request.description(), request.rightsEvidence(), request.goodFaith(), trapped, address, me));
+                request.category(), request.description(), request.rightsEvidence(), request.goodFaith(), trapped, ClientAddress.of(http), me));
     }
 
     @PostMapping("/api/admin/content-notices/{id}/decision")

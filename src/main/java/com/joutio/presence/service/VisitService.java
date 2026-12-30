@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -75,6 +76,13 @@ public class VisitService {
     @Transactional(readOnly = true)
     public Optional<Instant> lastSeenAt(PlayerIdentifier player) {
         return visits.findByPlayer(Association.forId(player)).map(Visit::getLastSeenAt);
+    }
+
+    /** La fin de la dernière visite de ces joueurs ; qui n'est jamais parti est absent. */
+    @Transactional(readOnly = true)
+    public Map<PlayerIdentifier, Instant> lastSeen(Collection<PlayerIdentifier> players) {
+        return visits.findByPlayerInAndLastSeenAtIsNotNull(players.stream().map(Association::<Player, PlayerIdentifier>forId).toList()).stream()
+                .collect(Collectors.toMap(visit -> visit.getPlayer().getId(), Visit::getLastSeenAt));
     }
 
     void open(PlayerIdentifier player, Connection connection) {

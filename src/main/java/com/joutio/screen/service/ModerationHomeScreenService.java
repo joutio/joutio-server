@@ -1,5 +1,6 @@
 package com.joutio.screen.service;
 
+import com.joutio.moderation.service.BugReportService;
 import com.joutio.moderation.service.ContentNoticeService;
 import com.joutio.moderation.service.PlayerReportService;
 import com.joutio.screen.view.ModerationHomeScreen;
@@ -15,8 +16,9 @@ public class ModerationHomeScreenService {
 
     private final PlayerReportService reports;
     private final ContentNoticeService notices;
+    private final BugReportService bugs;
 
     public ModerationHomeScreen home() {
-        return new ModerationHomeScreen(reports.openPlayers(), notices.received());
+        return new ModerationHomeScreen(reports.openPlayers(), notices.received(), bugs.open());
     }
 }

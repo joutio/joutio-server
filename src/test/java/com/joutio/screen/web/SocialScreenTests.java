@@ -94,6 +94,21 @@ class SocialScreenTests extends PlayersScreenTestSupport {
     }
 
     @Test
+    void aRowSaysWhenAnAbsentPlayerWasLastSeen() throws Exception {
+        PlayerIdentifier ada = player();
+        PlayerIdentifier here = player();
+        PlayerIdentifier gone = player();
+        PlayerIdentifier never = player();
+        List.of(never, gone, here).forEach(player -> follows.follow(ada, player));
+        connect(here);
+        jdbc.sql("update visit set last_seen_at = now() where player = ?").param(here.id()).update();
+        jdbc.sql("insert into visit (id, player, last_seen_at, version) values (?, ?, '2026-12-01T10:00:00Z', 0)").params(UUID.randomUUID(), gone.id()).update();
+
+        assertThat(screen(ada, "social").path("players").path("content").valueStream().map(it -> it.path("lastSeenAt").asString("")))
+                .containsExactly("", "2026-12-01T10:00:00Z", "");
+    }
+
+    @Test
     void aSearchKeepsTheNamesOfTheTabAndBothCounts() throws Exception {
         PlayerIdentifier ada = player();
         PlayerIdentifier zelie = player(unique("Zelie"));

@@ -26,6 +26,8 @@ public interface Visits extends Repository<Visit, VisitIdentifier> {
 
     Optional<Visit> findByPlayer(Association<Player, PlayerIdentifier> player);
 
+    List<Visit> findByPlayerInAndLastSeenAtIsNotNull(Collection<Association<Player, PlayerIdentifier>> players);
+
     @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
     Optional<Visit> findForChangeByPlayer(Association<Player, PlayerIdentifier> player);
 

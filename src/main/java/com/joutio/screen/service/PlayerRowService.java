@@ -7,6 +7,7 @@ import com.joutio.presence.service.VisitService;
 import com.joutio.screen.view.PlayerCard;
 import com.joutio.screen.view.PlayerRowItem;
 import com.joutio.screen.view.PlayerRowItem.Presence;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +16,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
+import org.jspecify.annotations.Nullable;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Les lignes d'une liste de joueurs, avec leur présence. Un joueur sans profil est omis. */
@@ -31,10 +33,15 @@ public class PlayerRowService {
     public List<PlayerRowItem> of(List<PlayerIdentifier> players) {
         Map<PlayerIdentifier, PlayerCard> byId = cards.of(players);
         Function<PlayerIdentifier, Presence> presence = presences(players);
+        Map<PlayerIdentifier, Instant> lastSeen = visits.lastSeen(players);
         return players.stream()
                 .filter(byId::containsKey)
-                .map(player -> new PlayerRowItem(byId.get(player), presence.apply(player)))
+                .map(player -> row(byId.get(player), presence.apply(player), lastSeen.get(player)))
                 .toList();
+    }
+
+    private static PlayerRowItem row(PlayerCard player, Presence presence, @Nullable Instant lastSeenAt) {
+        return new PlayerRowItem(player, presence, presence == Presence.OFFLINE && !player.suspended() ? lastSeenAt : null);
     }
 
     public Presence presence(PlayerIdentifier player) {

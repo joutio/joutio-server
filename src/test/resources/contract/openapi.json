@@ -6330,6 +6330,188 @@
           }
         }
       }
+    },
+    "/api/public/bug-reports": {
+      "post": {
+        "tags": [
+          "bug-report-controller"
+        ],
+        "operationId": "submit_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitBugRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BugReportReceipt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bug-reports": {
+      "post": {
+        "tags": [
+          "bug-report-controller"
+        ],
+        "operationId": "report_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportBugRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BugReportReceipt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/bug-reports/{id}/close": {
+      "post": {
+        "tags": [
+          "bug-report-controller"
+        ],
+        "operationId": "close_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/admin/screens/bug-reports": {
+      "get": {
+        "tags": [
+          "bug-reports-screen-controller"
+        ],
+        "operationId": "bugReports",
+        "parameters": [
+          {
+            "name": "closed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "RECENT",
+              "enum": [
+                "RECENT",
+                "OLDEST"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BugReportsScreen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/screens/bug-reports/{bugId}": {
+      "get": {
+        "tags": [
+          "bug-reports-screen-controller"
+        ],
+        "operationId": "bugReport",
+        "parameters": [
+          {
+            "name": "bugId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BugReportScreen"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7891,6 +8073,7 @@
       },
       "PlayerRowItem": {
         "required": [
+          "lastSeenAt",
           "player",
           "presence"
         ],
@@ -7907,6 +8090,11 @@
               "IN_GAME",
               "OFFLINE"
             ]
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -9503,7 +9691,8 @@
           "email",
           "language",
           "linkedSocialAccounts",
-          "premium"
+          "premium",
+          "serverVersion"
         ],
         "type": "object",
         "properties": {
@@ -9560,6 +9749,9 @@
                 "ACCOUNT"
               ]
             }
+          },
+          "serverVersion": {
+            "type": "string"
           }
         }
       },
@@ -13849,6 +14041,7 @@
       },
       "ModerationHomeScreen": {
         "required": [
+          "bugs",
           "notices",
           "players"
         ],
@@ -13859,6 +14052,10 @@
             "format": "int64"
           },
           "notices": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bugs": {
             "type": "integer",
             "format": "int64"
           }
@@ -14128,6 +14325,301 @@
           "bytes": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "BugReportScreen": {
+        "required": [
+          "actions",
+          "appVersion",
+          "bugId",
+          "clientVersion",
+          "closedAt",
+          "description",
+          "device",
+          "email",
+          "platform",
+          "receivedAt",
+          "reporter",
+          "screenshotUrl",
+          "serverVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "bugId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "screenshotUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "IOS",
+              "ANDROID",
+              "SITE"
+            ]
+          },
+          "appVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "serverVersion": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string",
+            "nullable": true
+          },
+          "reporter": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlayerCard"
+              }
+            ]
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "actions": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CLOSE"
+              ]
+            }
+          }
+        }
+      },
+      "BugReportsScreen": {
+        "required": [
+          "bugs",
+          "waiting"
+        ],
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bugs": {
+            "$ref": "#/components/schemas/SearchResponseBugReportItem"
+          }
+        }
+      },
+      "SearchResponseBugReportItem": {
+        "required": [
+          "content",
+          "empty",
+          "first",
+          "last",
+          "pageNumber",
+          "pageSize",
+          "sorts",
+          "totalElements",
+          "totalPages"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BugReportItem"
+            }
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sorts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SortResponse"
+            }
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BugReportItem": {
+        "required": [
+          "appVersion",
+          "bugId",
+          "closedAt",
+          "description",
+          "platform",
+          "receivedAt",
+          "screenshot"
+        ],
+        "type": "object",
+        "properties": {
+          "bugId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "IOS",
+              "ANDROID",
+              "SITE"
+            ]
+          },
+          "appVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "screenshot": {
+            "type": "boolean"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "BugReportReceipt": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ReportBugRequest": {
+        "required": [
+          "appVersion",
+          "clientVersion",
+          "description",
+          "device",
+          "platform",
+          "screenshotUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "IOS",
+              "ANDROID",
+              "SITE"
+            ]
+          },
+          "appVersion": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "clientVersion": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "device": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "screenshotUrl": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "SubmitBugRequest": {
+        "required": [
+          "description",
+          "device",
+          "email",
+          "website"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 0,
+            "type": "string",
+            "format": "email",
+            "nullable": true
+          },
+          "device": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
+          "website": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
           }
         }
       }

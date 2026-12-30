@@ -2,6 +2,7 @@ package com.joutio.notification.service;
 
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
+import com.joutio.moderation.event.BugReportEvent.BugReported;
 import com.joutio.moderation.event.ContentNoticeReceived;
 import com.joutio.moderation.event.PlayerReportEvent.PlayerReported;
 import com.joutio.moderation.event.QuestionReportEvent.QuestionReported;
@@ -18,7 +19,7 @@ import org.springframework.web.util.HtmlUtils;
 
 /**
  * L'e-mail d'un signalement à arbitrer, en plus de la notification. Une question ou un joueur n'en envoie qu'un tant qu'il
- * a un signalement ouvert : celui du premier. Chaque contenu illicite signalé envoie le sien.
+ * a un signalement ouvert : celui du premier. Chaque contenu illicite et chaque bug envoie le sien.
  */
 @Service
 @RequiredArgsConstructor
@@ -69,6 +70,21 @@ class ReportMailService {
             case IMPERSONATION -> "usurpation d'identité";
             case OTHER_ILLEGAL -> "autre contenu illicite";
         }, HtmlUtils.htmlEscape(event.contentUrl())));
+    }
+
+    @ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
+    void on(BugReported event) {
+        send(notifications.staff(), "Un bug a été signalé", """
+                <h2>Bug signalé</h2>
+                <p><strong>Depuis :</strong> %s</p>
+                <p>%s</p>
+                <p>Ouvre Modération dans Joutio pour lire le détail.</p>
+                """.formatted(switch (event.platform()) {
+            case WEB -> "l'app web";
+            case IOS -> "l'app iOS";
+            case ANDROID -> "l'app Android";
+            case SITE -> "le site";
+        }, HtmlUtils.htmlEscape(event.description())));
     }
 
     private void send(List<PlayerIdentifier> recipients, String subject, String content) {

@@ -7,6 +7,7 @@ import com.joutio.media.valueobject.AdminMediaUsage;
 import com.joutio.media.valueobject.AdminMediaUsagePage;
 import com.joutio.media.valueobject.MediaInventory;
 import com.joutio.media.valueobject.MediaOrigin;
+import com.joutio.moderation.service.BugScreenshotTraceService;
 import com.joutio.moderation.service.QuestionReportImageTraceService;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -62,6 +63,7 @@ public class StaffMediaScreenService {
     private final TopicImageUsageService topicImages;
     private final GameImageTraceService playedImages;
     private final QuestionReportImageTraceService reportedImages;
+    private final BugScreenshotTraceService bugScreenshots;
     private final PlayerCardService cards;
     private final TopicItemService topicItems;
 
@@ -175,7 +177,7 @@ public class StaffMediaScreenService {
         record Kept(String url, StaffMediaTrace by) {}
         return batches(objects)
                 .flatMap(batch -> Stream.concat(playedImages.kept(batch).stream().map(url -> new Kept(url, StaffMediaTrace.GAME)),
-                        reportedImages.kept(batch).stream().map(url -> new Kept(url, StaffMediaTrace.REPORT))))
+                        Stream.concat(reportedImages.kept(batch).stream(), bugScreenshots.kept(batch).stream()).distinct().map(url -> new Kept(url, StaffMediaTrace.REPORT))))
                 .collect(Collectors.groupingBy(Kept::url, Collectors.mapping(Kept::by, Collectors.toList())));
     }
 

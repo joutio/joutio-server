@@ -13,17 +13,13 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.moderation.aggregate.ContentNotice;
 import com.joutio.moderation.identifier.ContentNoticeIdentifier;
 import com.joutio.moderation.repository.ContentNotices;
+import com.joutio.moderation.service.ReportThrottleService.Sender;
 import com.joutio.moderation.valueobject.NoticeCategory;
 import com.joutio.moderation.valueobject.NoticeDecision;
 import com.joutio.moderation.valueobject.NoticeStatus;
 import com.joutio.moderation.valueobject.NotifierQuality;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.moderation.repository.ContentNotices.NoticedTopic;
@@ -38,14 +34,12 @@ import org.springframework.data.domain.Sort;
 @RequiredArgsConstructor
 public class ContentNoticeService {
 
-    private static final int MAX_PER_WINDOW = 5;
-    private static final Duration WINDOW = Duration.ofHours(1);
+    private static final String FORM = "notice";
     private static final int MAX_PAGE_SIZE = 100;
 
     private final ContentNotices notices;
+    private final ReportThrottleService throttle;
     private final Clock clock;
-    /** Les envois de la dernière heure, par adresse : en mémoire, perdus à un redémarrage. */
-    private final Map<String, Deque<Instant>> recent = new ConcurrentHashMap<>();
 
     /** Une notification reçue. Un champ piège rempli vient d'un robot : même réponse, rien n'est enregistré. */
     public ContentNoticeIdentifier receive(String notifierName, String notifierEmail, NotifierQuality quality, String contentUrl,
@@ -56,7 +50,10 @@ public class ContentNoticeService {
         if (trapped) {
             return notice.getId();
         }
-        throttle(address);
+        if (!throttle.admits(new Sender(FORM, address))) {
+            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:notice:tooMany",
+                    "Too many notices from this address. Try again later or write to contacts@joutio.com");
+        }
         return notices.save(notice).getId();
     }
 
@@ -95,21 +92,5 @@ public class ContentNoticeService {
     @Transactional(readOnly = true)
     public long received() {
         return notices.countByStatus(NoticeStatus.RECEIVED);
-    }
-
-    private void throttle(String address) {
-        Instant now = clock.instant();
-        recent.compute(address, (key, sent) -> {
-            Deque<Instant> kept = sent == null ? new ArrayDeque<>() : sent;
-            while (!kept.isEmpty() && kept.peekFirst().isBefore(now.minus(WINDOW))) {
-                kept.pollFirst();
-            }
-            if (kept.size() >= MAX_PER_WINDOW) {
-                throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:notice:tooMany",
-                        "Too many notices from this address. Try again later or write to contacts@joutio.com");
-            }
-            kept.addLast(now);
-            return kept;
-        });
     }
 }

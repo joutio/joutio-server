@@ -17,6 +17,9 @@ import com.joutio.media.Images;
 import com.joutio.media.MinioTestcontainersConfiguration;
 import com.joutio.media.service.MediaService;
 import com.joutio.media.valueobject.UploadedMedia;
+import com.joutio.moderation.service.BugReportService;
+import com.joutio.moderation.valueobject.BugDescription;
+import com.joutio.moderation.valueobject.BugPlatform;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
 import com.joutio.player.valueobject.Banner;
@@ -52,6 +55,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 class StaffMediaScreenTests {
 
     @Autowired MockMvcTester mvc;
+    @Autowired BugReportService bugs;
     @Autowired AccountService accounts;
     @Autowired PlayerService players;
     @Autowired MediaService media;
@@ -130,6 +134,16 @@ class StaffMediaScreenTests {
         assertThat(keys(list("?uses=PROFILE_BANNER&unused=true"))).containsExactlyInAnyOrder(shown, uploaded, orphan, seed);
         assertThat(keys(list("?unused=true"))).containsExactly(uploaded, orphan, seed);
         assertThat(keys(list("?q=" + name.toLowerCase()))).containsExactly(shown);
+    }
+
+    @Test
+    void theScreenshotOfABugIsNotUnused() throws Exception {
+        String url = media.upload(new AccountIdentifier(ada), Images.png(50, 90, Color.PINK), true, null, null).url();
+        String kept = url.substring(MinioTestcontainersConfiguration.BASE_URL.length());
+        bugs.report(new PlayerIdentifier(ada), new BugDescription("Le bouton Jouer ne répond plus."), BugPlatform.WEB, null, null, null, url);
+
+        assertThat(read(admin("/api/admin/screens/media/object?key=" + kept), "$.traces")).isEqualTo("[\"REPORT\"]");
+        assertThat(keys(list("?unused=true"))).containsExactly(uploaded, orphan, seed);
     }
 
     @Test

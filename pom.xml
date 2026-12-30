@@ -236,6 +236,14 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- La version que les apps affichent et que porte un bug signalé (BuildProperties). -->
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <!-- jMolecules : les agrégats deviennent des entités JPA, @Service et @DomainEventHandler des composants Spring. -->
             <plugin>

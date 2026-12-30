@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -40,6 +41,7 @@ public class SettingsScreenService {
     private final NotificationPreferencesService preferences;
     private final BlockService blocks;
     private final PlayerRowService rows;
+    private final BuildProperties build;
     private final Clock clock;
 
     public SettingsScreen settings(PlayerIdentifier me) {
@@ -53,7 +55,8 @@ public class SettingsScreenService {
                 account.premium(clock.instant()).map(premium -> new PremiumItem(premium.getUntil())).orElse(null),
                 player.map(Player::getLanguage).orElse(Language.FR),
                 player.map(Player::isAutoTrainOnTimeout).orElse(true),
-                preferences.disabled(me));
+                preferences.disabled(me),
+                build.getVersion());
     }
 
     public BlockedPlayersScreen blocked(PlayerIdentifier me, int page, int size) {

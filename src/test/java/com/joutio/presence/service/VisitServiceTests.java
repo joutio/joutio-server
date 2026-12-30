@@ -26,11 +26,15 @@ import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.modulith.test.Scenario;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @Import(TestcontainersConfiguration.class)
 @TestPropertySource(properties = "joutio.presence.grace=0s")
 @ApplicationModuleTest(mode = BootstrapMode.DIRECT_DEPENDENCIES)
 class VisitServiceTests {
+
+    /** Son battement achève chaque seconde les visites finies : ici, seul le test le fait. */
+    @MockitoBean ConnectionService heartbeat;
 
     @Autowired VisitService visits;
     @Autowired AccountService accounts;

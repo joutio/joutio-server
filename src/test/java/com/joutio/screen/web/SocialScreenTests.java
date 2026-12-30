@@ -3,7 +3,10 @@ package com.joutio.screen.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.joutio.game.GameFixtures;
 import com.joutio.player.identifier.PlayerIdentifier;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
@@ -55,6 +58,39 @@ class SocialScreenTests extends PlayersScreenTestSupport {
 
         assertThat(social.path("players").path("content").path(0).path("player").path("playerId").asString())
                 .isEqualTo(first.id().toString());
+    }
+
+    /** De la place d'une autre instance : la connexion est en base, aucune prise ici. */
+    void connect(PlayerIdentifier player) {
+        UUID visit = UUID.randomUUID();
+        jdbc.sql("insert into visit (id, player, version) values (?, ?, 0)").params(visit, player.id()).update();
+        jdbc.sql("insert into connection (id, visit_id, server) select ?, ?, id from server order by alive_at desc limit 1").params(UUID.randomUUID(), visit).update();
+    }
+
+    @Test
+    void thePlayersAvailableComeFirstThenTheLatestFollowed() throws Exception {
+        PlayerIdentifier ada = player();
+        PlayerIdentifier playing = player();
+        PlayerIdentifier free = player();
+        PlayerIdentifier gone = player();
+        PlayerIdentifier goneLater = player();
+        List.of(playing, free, gone, goneLater).forEach(player -> follows.follow(ada, player));
+        connect(playing);
+        connect(free);
+        games.create(played(topic("Rome")), GameFixtures.opponents(playing, player()), GameFixtures.questions());
+
+        JsonNode social = screen(ada, "social");
+
+        assertThat(social.path("players").path("content").valueStream().map(it -> it.path("player").path("playerId").asString()))
+                .containsExactly(free.id().toString(), playing.id().toString(), goneLater.id().toString(), gone.id().toString());
+        assertThat(social.path("players").path("content").valueStream().map(it -> it.path("presence").asString()))
+                .containsExactly("ONLINE", "IN_GAME", "OFFLINE", "OFFLINE");
+        assertThat(screen(ada, "social?size=1&page=1").path("players").path("content").path(0).path("player").path("playerId").asString())
+                .isEqualTo(playing.id().toString());
+        assertThat(screen(ada, "social?sort=OLDEST&size=1").path("players").path("content").path(0).path("player").path("playerId").asString())
+                .isEqualTo(playing.id().toString());
+        assertThat(screen(ada, "social?sort=RECENT&size=1").path("players").path("content").path(0).path("player").path("playerId").asString())
+                .isEqualTo(goneLater.id().toString());
     }
 
     @Test

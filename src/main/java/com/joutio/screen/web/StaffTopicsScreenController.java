@@ -38,7 +38,7 @@ class StaffTopicsScreenController {
                                   @RequestParam(required = false) Boolean closed,
                                   @RequestParam(defaultValue = "false") boolean todo,
                                   @RequestParam(defaultValue = "false") boolean reported,
-                                  @RequestParam(defaultValue = "POPULAR") TopicsScreenController.Order sort,
+                                  @RequestParam(defaultValue = "MOST_PLAYED") TopicsScreenController.Order sort,
                                   @RequestParam(defaultValue = "0") @Min(0) int page,
                                   @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         TopicFilter search = new TopicFilter(scope, me, q, Set.copyOf(categories));

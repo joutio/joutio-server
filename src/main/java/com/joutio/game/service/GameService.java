@@ -14,6 +14,7 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
 import com.joutio.presence.service.VisitService;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.shared.exception.Problem;
 import com.joutio.topic.aggregate.Question;
 import com.joutio.topic.identifier.QuestionIdentifier;
@@ -33,8 +34,6 @@ import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -44,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class GameService {
 
@@ -81,6 +80,12 @@ public class GameService {
     @Transactional(readOnly = true)
     public Optional<Game> find(GameIdentifier id) {
         return games.findById(id);
+    }
+
+    /** Combien de parties se jouent, sur toutes les instances. */
+    @Transactional(readOnly = true)
+    public int running() {
+        return games.countByStatus(GameStatus.IN_PROGRESS);
     }
 
     /** Ses parties en cours, les plus récentes d'abord. */

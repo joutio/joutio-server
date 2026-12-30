@@ -10,6 +10,7 @@ import com.joutio.identity.valueobject.RequiredAction;
 import com.joutio.identity.valueobject.SignInChannel;
 import com.joutio.identity.valueobject.SignInStep;
 import com.joutio.identity.valueobject.TermsVersion;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.shared.exception.Problem;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -18,8 +19,6 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.modulith.moments.DayHasPassed;
 import org.springframework.resilience.annotation.Retryable;
@@ -28,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Une connexion, de l'adresse prouvée à l'entrée : tout de suite, ou après la date de naissance et les conditions. */
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class SignInService {
 

@@ -6,6 +6,7 @@ import com.joutio.identity.service.AccountService;
 import com.joutio.moderation.event.ContentNoticeReceived;
 import com.joutio.moderation.event.PlayerReportEvent.PlayerReported;
 import com.joutio.player.aggregate.Player;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.topic.valueobject.TeamRole;
 import com.joutio.topic.valueobject.TopicName;
 import com.joutio.shared.valueobject.Language;
@@ -51,15 +52,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 /** La boîte : ce qui l'écrit, les autres modules, et ce que son destinataire en fait. Une notification absente n'est pas une erreur. */
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class NotificationService {
 

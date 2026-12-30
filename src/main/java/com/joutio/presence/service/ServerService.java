@@ -4,17 +4,16 @@ import com.joutio.presence.aggregate.Server;
 import com.joutio.presence.configuration.PresenceProperties;
 import com.joutio.presence.identifier.ServerIdentifier;
 import com.joutio.presence.repository.Servers;
+import com.joutio.shared.exception.ConcurrentChange;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 class ServerService {
 

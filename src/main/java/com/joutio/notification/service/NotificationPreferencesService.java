@@ -5,20 +5,19 @@ import com.joutio.notification.aggregate.NotificationPreferences;
 import com.joutio.notification.repository.AllNotificationPreferences;
 import com.joutio.notification.valueobject.NotificationCategory;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.shared.exception.ConcurrentChange;
 import java.util.Set;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Les catégories que chaque joueur reçoit. */
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class NotificationPreferencesService {
 

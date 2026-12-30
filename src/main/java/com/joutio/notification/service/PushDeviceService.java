@@ -8,21 +8,20 @@ import com.joutio.notification.repository.PushDevices;
 import com.joutio.notification.valueobject.PushPlatform;
 import com.joutio.notification.valueobject.PushToken;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.shared.exception.ConcurrentChange;
 import java.util.List;
 import java.util.Optional;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Les téléphones inscrits à l'envoi. */
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class PushDeviceService {
 

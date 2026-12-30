@@ -25,7 +25,7 @@ class SocialScreenController {
     SocialScreen social(@RequestAttribute PlayerIdentifier me,
                         @RequestParam(defaultValue = "FOLLOWING") SocialTab tab,
                         @RequestParam(defaultValue = "") @Size(max = 100) String q,
-                        @RequestParam(defaultValue = "RECENT") SocialSort sort,
+                        @RequestParam(defaultValue = "PRESENCE") SocialSort sort,
                         @RequestParam(defaultValue = "0") @Min(0) int page,
                         @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return social.of(me, tab, q, sort, page, size);

@@ -1,10 +1,9 @@
 package com.joutio.moderation.service;
 
 import com.joutio.identity.aggregate.Account;
+import com.joutio.shared.exception.ConcurrentChange;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
@@ -42,7 +41,7 @@ import org.springframework.data.domain.Pageable;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class PlayerReportService {
 

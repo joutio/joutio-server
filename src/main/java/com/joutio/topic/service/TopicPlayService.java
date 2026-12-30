@@ -1,5 +1,6 @@
 package com.joutio.topic.service;
 
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.repository.Topics;
 import java.util.List;
@@ -12,8 +13,6 @@ import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.DayHasPassed;
 import org.springframework.resilience.annotation.Retryable;
@@ -21,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class TopicPlayService {
 

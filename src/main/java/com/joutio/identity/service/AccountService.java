@@ -1,6 +1,7 @@
 package com.joutio.identity.service;
 
 import com.joutio.identity.aggregate.Account;
+import com.joutio.shared.exception.ConcurrentChange;
 import java.util.stream.Collectors;
 import java.util.function.Function;
 import java.util.Map;
@@ -34,15 +35,13 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class AccountService {
 

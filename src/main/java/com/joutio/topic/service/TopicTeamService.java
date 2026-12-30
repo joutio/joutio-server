@@ -3,6 +3,7 @@ package com.joutio.topic.service;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.repository.Topics;
@@ -10,15 +11,13 @@ import com.joutio.topic.valueobject.TeamRole;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 /** L'équipe d'un sujet : qui la compose, avec quel rôle. */
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class TopicTeamService {
 

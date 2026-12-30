@@ -25,6 +25,8 @@ public interface Games extends Repository<Game, GameIdentifier>, AssociationReso
 
     Game save(Game game);
 
+    int countByStatus(GameStatus status);
+
     /** La version avance même quand seule une manche change : deux réponses simultanées ne s'écrasent pas. */
     @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
     Optional<Game> findForChangeById(GameIdentifier id);

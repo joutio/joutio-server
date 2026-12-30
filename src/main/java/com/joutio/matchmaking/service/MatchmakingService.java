@@ -13,6 +13,7 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
@@ -34,8 +35,6 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.MinuteHasPassed;
@@ -45,7 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class MatchmakingService {
 

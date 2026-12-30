@@ -13,6 +13,7 @@ import com.joutio.presence.entity.Connection;
 import com.joutio.presence.identifier.ConnectionIdentifier;
 import com.joutio.presence.identifier.ServerIdentifier;
 import com.joutio.presence.repository.Visits;
+import com.joutio.shared.exception.ConcurrentChange;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
@@ -24,8 +25,6 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Qui est connecté, et depuis quand un joueur est parti. Deux appareils fermés au même instant achèvent la même visite. */
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class VisitService {
 
@@ -53,6 +52,18 @@ public class VisitService {
         return visits.findOnline(players.stream().map(Association::<Player, PlayerIdentifier>forId).toList()).stream()
                 .map(Association::getId)
                 .collect(Collectors.toSet());
+    }
+
+    /** Combien de joueurs sont connectés, sur toutes les instances. */
+    @Transactional(readOnly = true)
+    public int online() {
+        return visits.countOnline();
+    }
+
+    /** Combien de joueurs sont venus depuis cette heure. */
+    @Transactional(readOnly = true)
+    public int seenSince(Instant since) {
+        return visits.countSeenSince(since);
     }
 
     /** Quand ce joueur, sans connexion, sera considéré comme parti ; vide s'il est connecté ou déjà parti. */

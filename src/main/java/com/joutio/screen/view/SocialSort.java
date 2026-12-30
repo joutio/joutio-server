@@ -1,4 +1,4 @@
 package com.joutio.screen.view;
 
-/** L'ordre du Social, sur la date de l'abonnement. */
-public enum SocialSort {RECENT, OLDEST}
+/** L'ordre du Social : les joueurs disponibles d'abord, ou la date de l'abonnement. */
+public enum SocialSort {PRESENCE, RECENT, OLDEST}

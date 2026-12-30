@@ -2,6 +2,7 @@ package com.joutio.topic.service;
 
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.topic.event.QuestionReportedTooOften;
 import com.joutio.topic.event.QuestionReportsCounted;
 import java.util.Optional;
@@ -56,15 +57,13 @@ import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class QuestionService {
 
@@ -215,7 +214,6 @@ public class QuestionService {
      * demande entière, jamais cette seule réaction, qui condamnerait la transaction.
      */
     @DomainEventHandler
-    @Retryable(maxRetries = 0)
     void on(QuestionEvent event) {
         switch (event) {
             case QuestionSuspended _ -> removed(event.topic(), true);
@@ -231,7 +229,6 @@ public class QuestionService {
      * Les questions d'un compte supprimé. Un sujet qui ne pourra plus se jouer est dépublié pour cette raison avant
      * qu'elles partent.
      */
-    @Retryable(maxRetries = 0)
     void erase(PlayerIdentifier author) {
         Map<TopicIdentifier, List<Question>> written = questions.findByCreator(Association.forId(author)).stream()
                 .collect(Collectors.groupingBy(it -> it.getTopic().getId()));

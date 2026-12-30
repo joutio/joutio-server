@@ -8,6 +8,7 @@ import com.joutio.media.configuration.MediaProperties;
 import com.joutio.media.identifier.MediaAssetIdentifier;
 import com.joutio.media.repository.MediaAssets;
 import com.joutio.media.spi.ImageUsage;
+import com.joutio.shared.exception.ConcurrentChange;
 import java.util.Set;
 import java.util.stream.Collectors;
 import com.joutio.media.valueobject.MediaOrigin;
@@ -25,8 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
@@ -37,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class MediaService {
 

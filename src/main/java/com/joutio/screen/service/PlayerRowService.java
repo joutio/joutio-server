@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +39,13 @@ public class PlayerRowService {
 
     public Presence presence(PlayerIdentifier player) {
         return presences(List.of(player)).apply(player);
+    }
+
+    /** Ceux de ces joueurs qui sont en ligne, du plus disponible au moins disponible : libres, dans un salon, en partie. */
+    public List<Set<PlayerIdentifier>> mostAvailable(List<PlayerIdentifier> players) {
+        List<PlayerIdentifier> online = List.copyOf(visits.connected(players));
+        Map<Presence, Set<PlayerIdentifier>> byPresence = online.stream().collect(Collectors.groupingBy(presences(online), Collectors.toSet()));
+        return Stream.of(Presence.ONLINE, Presence.IN_ROOM, Presence.IN_GAME).map(it -> byPresence.getOrDefault(it, Set.of())).toList();
     }
 
     /** Une partie en cours l'emporte sur un salon resté ouvert. */

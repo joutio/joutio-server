@@ -36,6 +36,13 @@ public interface Visits extends Repository<Visit, VisitIdentifier> {
     @Query("select distinct v.player from Visit v join v.connections c where v.player in :players")
     List<Association<Player, PlayerIdentifier>> findOnline(Collection<Association<Player, PlayerIdentifier>> players);
 
+    @Query("select count(v) from Visit v where v.connections is not empty")
+    int countOnline();
+
+    /** Ceux qui sont là, ou sont partis depuis cette heure. */
+    @Query("select count(v) from Visit v where v.connections is not empty or v.leavesAt is not null or v.lastSeenAt > :since")
+    int countSeenSince(Instant since);
+
     @Query("select c.id from Visit v join v.connections c where c.server = :server and c.closesAt <= :now")
     List<ConnectionIdentifier> findConnectionsToClose(Association<Server, ServerIdentifier> server, Instant now);
 

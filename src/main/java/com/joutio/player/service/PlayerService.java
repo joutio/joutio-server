@@ -2,6 +2,7 @@ package com.joutio.player.service;
 
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.player.valueobject.PlayerFilter;
+import com.joutio.shared.exception.ConcurrentChange;
 import org.springframework.data.domain.Sort;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -27,8 +28,6 @@ import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -37,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class PlayerService {
 

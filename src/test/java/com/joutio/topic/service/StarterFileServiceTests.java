@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -108,6 +109,20 @@ class StarterFileServiceTests {
         String before = everything();
         files.installAll();
         assertThat(everything()).isEqualTo(before);
+    }
+
+    /** Le conflit survient au milieu de l'installation, dans un autre service : c'est l'installation entière qui recommence. */
+    @Test
+    void serversStartingTogetherInstallATopicOnceWithoutAnyRefusal() throws IOException {
+        for (int start = 0; start < 5; start++) {
+            TopicIdentifier id = newTopic();
+            StarterFileService.StarterFile file = tools.jackson.dataformat.yaml.YAMLMapper.shared()
+                    .readValue(file(id, 7).getContentAsByteArray(), StarterFileService.StarterFile.class);
+            CompletableFuture.allOf(IntStream.range(0, 4).mapToObj(it -> CompletableFuture.runAsync(() -> starters.install(file, id.id().toString())))
+                    .toArray(CompletableFuture[]::new)).join();
+            assertThat(topics.find(id)).isPresent();
+            assertThat(questionsOf(id)).isEqualTo(7);
+        }
     }
 
     @Test

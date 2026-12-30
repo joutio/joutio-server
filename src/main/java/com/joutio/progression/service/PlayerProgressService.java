@@ -1,6 +1,7 @@
 package com.joutio.progression.service;
 
 import com.joutio.game.aggregate.Game;
+import com.joutio.shared.exception.ConcurrentChange;
 import java.util.stream.Collectors;
 import java.util.function.Function;
 import java.util.Map;
@@ -41,15 +42,13 @@ import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class PlayerProgressService {
 

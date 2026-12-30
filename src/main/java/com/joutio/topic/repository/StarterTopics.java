@@ -7,7 +7,8 @@ import org.jmolecules.ddd.types.Repository;
 
 public interface StarterTopics extends Repository<StarterTopic, StarterTopicIdentifier> {
 
-    StarterTopic save(StarterTopic starter);
+    /** Écrit aussitôt : une autre instance qui installe le même sujet attend, puis recommence. */
+    StarterTopic saveAndFlush(StarterTopic starter);
 
     Optional<StarterTopic> findById(StarterTopicIdentifier id);
 

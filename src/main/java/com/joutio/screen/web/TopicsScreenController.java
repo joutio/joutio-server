@@ -32,7 +32,7 @@ class TopicsScreenController {
                         @RequestParam(defaultValue = "") @Size(max = 100) String q,
                         @RequestParam(defaultValue = "") List<TopicCategory> categories,
                         @RequestParam(defaultValue = "ALL") TopicScope scope,
-                        @RequestParam(defaultValue = "POPULAR") Order sort,
+                        @RequestParam(defaultValue = "MOST_PLAYED") Order sort,
                         @RequestParam(defaultValue = "0") @Min(0) int page,
                         @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return search.topics(me, scope, q, Set.copyOf(categories), TopicOrder.valueOf(sort.name()), page, size);

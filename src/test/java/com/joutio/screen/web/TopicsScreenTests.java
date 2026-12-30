@@ -78,7 +78,8 @@ class TopicsScreenTests extends ScreenTestSupport {
         topicFollows.follow(ada, followed);
         topicFollows.follow(player(), followed);
 
-        assertThat(names(screen(ada, "topics").path("topics").path("content"))).first().isEqualTo("Suivi");
+        assertThat(names(screen(ada, "topics").path("topics").path("content"))).first().isEqualTo("Joué");
+        assertThat(names(screen(ada, "topics?sort=POPULAR").path("topics").path("content"))).first().isEqualTo("Suivi");
         assertThat(names(screen(ada, "topics?sort=MOST_PLAYED").path("topics").path("content"))).containsExactly("Joué", "Suivi", "Récent");
         assertThat(names(screen(ada, "topics?sort=RECENT").path("topics").path("content"))).containsExactly("Récent", "Joué", "Suivi");
         assertThat(names(screen(ada, "topics?scope=FOLLOWED").path("topics").path("content"))).containsExactly("Suivi");

@@ -5,6 +5,8 @@ import com.joutio.player.aggregate.Follow;
 import com.joutio.player.event.BlockEvent.PlayerBlocked;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.repository.Follows;
+import com.joutio.player.valueobject.FollowFilter;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.shared.exception.Problem;
 import java.time.Clock;
 import java.util.List;
@@ -13,8 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class FollowService {
 
@@ -51,24 +51,15 @@ public class FollowService {
         return find(follower, followed).isPresent();
     }
 
-    /** Ceux qu'il suit, dont le pseudonyme contient ce texte ; tous sans texte. */
     @Transactional(readOnly = true)
-    public Page<Follow> followedBy(PlayerIdentifier player, String text, Pageable page) {
-        return text.isBlank() ? follows.findByFollower(Association.forId(player), page)
-                : follows.followedNamed(Association.forId(player), text.strip(), page);
+    public Page<Follow> page(FollowFilter filter, Pageable page) {
+        return follows.findAll(filter.of(), page);
     }
 
     /** Tous ceux qu'il suit. */
     @Transactional(readOnly = true)
     public List<PlayerIdentifier> followedBy(PlayerIdentifier player) {
         return follows.findByFollower(Association.forId(player)).stream().map(follow -> follow.getFollowed().getId()).toList();
-    }
-
-    /** Ceux qui le suivent, dont le pseudonyme contient ce texte ; tous sans texte. */
-    @Transactional(readOnly = true)
-    public Page<Follow> followersOf(PlayerIdentifier player, String text, Pageable page) {
-        return text.isBlank() ? follows.findByFollowed(Association.forId(player), page)
-                : follows.followersNamed(Association.forId(player), text.strip(), page);
     }
 
     /** Tous ceux qui le suivent. */

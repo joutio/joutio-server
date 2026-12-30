@@ -3503,8 +3503,9 @@
             "required": false,
             "schema": {
               "type": "string",
-              "default": "RECENT",
+              "default": "PRESENCE",
               "enum": [
+                "PRESENCE",
                 "RECENT",
                 "OLDEST"
               ]
@@ -5558,7 +5559,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "default": "POPULAR",
+              "default": "MOST_PLAYED",
               "enum": [
                 "POPULAR",
                 "MOST_PLAYED",

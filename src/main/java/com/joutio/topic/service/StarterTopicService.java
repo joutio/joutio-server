@@ -2,6 +2,7 @@ package com.joutio.topic.service;
 
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Question;
 import com.joutio.topic.aggregate.StarterTopic;
@@ -35,15 +36,13 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Deux instances qui démarrent ensemble installent les mêmes fichiers : la seconde recommence et n'a plus rien à ajouter. */
 @Service
 @Transactional
-@Retryable(includes = {TransientDataAccessException.class, DataIntegrityViolationException.class}, delay = 20, jitter = 10)
+@Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 class StarterTopicService {
 
@@ -66,7 +65,7 @@ class StarterTopicService {
         TopicIdentifier id = new TopicIdentifier(file.topic().id());
         Instant now = clock.instant();
         Optional<StarterTopic> known = starters.findById(new StarterTopicIdentifier(id.id()));
-        starters.save(known.map(it -> it.installed(checksum)).orElseGet(() -> new StarterTopic(new StarterTopicIdentifier(id.id()), checksum)));
+        starters.saveAndFlush(known.map(it -> it.installed(checksum)).orElseGet(() -> new StarterTopic(new StarterTopicIdentifier(id.id()), checksum)));
         if (known.isPresent() && topics.findById(id).isEmpty()) {
             return;
         }

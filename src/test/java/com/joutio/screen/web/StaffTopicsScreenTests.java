@@ -41,7 +41,7 @@ class StaffTopicsScreenTests extends ScreenTestSupport {
             JsonNode catalog = screen(player(), "topics?sort=" + sort).path("topics").path("content");
             assertThat(shown(topics("status=PUBLISHED&sort=" + sort))).as(sort).isEqualTo(names(catalog)).hasSize(2);
         }
-        assertThat(shown(topics(""))).containsExactly("Rome", "Athènes", "Sparte");
+        assertThat(shown(topics(""))).containsExactly("Athènes", "Rome", "Sparte");
         JsonNode draft = topics("status=DRAFT").path("content").get(0);
         assertThat(draft.path("status").asString()).isEqualTo("DRAFT");
         assertThat(draft.path("closed").asBoolean()).isFalse();
@@ -140,7 +140,8 @@ class StaffTopicsScreenTests extends ScreenTestSupport {
         jdbc.sql("update topic set fresh_at = null, created_at = '2025-01-01T00:00:00Z' where id = ?").param(old.id()).update();
         topicFollows.follow(player(), followed);
 
-        assertThat(shown(topics(""))).first().isEqualTo("Le plus suivi");
+        assertThat(shown(topics(""))).first().isEqualTo("Le plus joué");
+        assertThat(shown(topics("sort=POPULAR"))).first().isEqualTo("Le plus suivi");
         assertThat(shown(topics("sort=MOST_PLAYED"))).first().isEqualTo("Le plus joué");
         assertThat(shown(topics("sort=RECENT"))).startsWith("Dernier créé").endsWith("Vieux brouillon");
     }

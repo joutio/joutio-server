@@ -48,8 +48,12 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
     private final ConnectionService connections;
     private final PresenceProperties properties;
 
-    WebSocketConfiguration(JwtDecoder tokens, JwtAuthenticationConverter callers, @Lazy TaskScheduler messageBrokerTaskScheduler,
-                           @Lazy AccountService accounts, @Lazy ConnectionService connections, PresenceProperties properties) {
+    WebSocketConfiguration(JwtDecoder tokens,
+                           JwtAuthenticationConverter callers,
+                           @Lazy TaskScheduler messageBrokerTaskScheduler,
+                           @Lazy AccountService accounts,
+                           @Lazy ConnectionService connections,
+                           PresenceProperties properties) {
         this.connections = connections;
         this.properties = properties;
         this.accounts = accounts;

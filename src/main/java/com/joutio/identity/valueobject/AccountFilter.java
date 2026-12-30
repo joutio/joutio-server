@@ -8,6 +8,7 @@ import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+
 import org.jmolecules.ddd.types.ValueObject;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.domain.Specification;
@@ -28,8 +30,13 @@ import org.springframework.data.jpa.domain.Specification;
  * @param premium  seulement les comptes qui ont un droit Premium en cours, même suspendus
  * @param staff    seulement les comptes du staff
  */
-public record AccountFilter(@Nullable String text, Set<AccountIdentifier> named, @Nullable Set<AccountIdentifier> among,
-                            Set<AccountStatus> statuses, @Nullable AccountReports reports, boolean premium, boolean staff) implements ValueObject {
+public record AccountFilter(@Nullable String text,
+                            Set<AccountIdentifier> named,
+                            @Nullable Set<AccountIdentifier> among,
+                            Set<AccountStatus> statuses,
+                            @Nullable AccountReports reports,
+                            boolean premium,
+                            boolean staff) implements ValueObject {
 
     private static final Pattern IDENTIFIER = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
@@ -40,7 +47,9 @@ public record AccountFilter(@Nullable String text, Set<AccountIdentifier> named,
         statuses = Set.copyOf(statuses);
     }
 
-    /** Un statut se juge à l'instant {@code now}. */
+    /**
+     * Un statut se juge à l'instant {@code now}.
+     */
     public Specification<Account> of(Instant now) {
         return (account, query, criteria) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -57,7 +66,8 @@ public record AccountFilter(@Nullable String text, Set<AccountIdentifier> named,
                 predicates.add(switch (reports) {
                     case ANY -> criteria.greaterThan(account.get("totalReports"), 0);
                     case OPEN -> criteria.greaterThan(account.get("openReports"), 0);
-                    case CLOSED -> criteria.and(criteria.greaterThan(account.get("totalReports"), 0), criteria.equal(account.get("openReports"), 0));
+                    case CLOSED ->
+                            criteria.and(criteria.greaterThan(account.get("totalReports"), 0), criteria.equal(account.get("openReports"), 0));
                 });
             }
             if (premium) {
@@ -73,8 +83,10 @@ public record AccountFilter(@Nullable String text, Set<AccountIdentifier> named,
     private static Predicate is(AccountStatus status, Root<Account> account, CriteriaQuery<?> query, CriteriaBuilder criteria, Instant now) {
         return switch (status) {
             case DELETED -> criteria.isNotNull(account.get("deletedAt"));
-            case SUSPENDED -> criteria.and(criteria.isNull(account.get("deletedAt")), criteria.exists(suspensions(account, query, criteria, now)));
-            case ACTIVE -> criteria.and(criteria.isNull(account.get("deletedAt")), criteria.exists(suspensions(account, query, criteria, now)).not());
+            case SUSPENDED ->
+                    criteria.and(criteria.isNull(account.get("deletedAt")), criteria.exists(suspensions(account, query, criteria, now)));
+            case ACTIVE ->
+                    criteria.and(criteria.isNull(account.get("deletedAt")), criteria.exists(suspensions(account, query, criteria, now)).not());
         };
     }
 
@@ -92,7 +104,9 @@ public record AccountFilter(@Nullable String text, Set<AccountIdentifier> named,
         return criteria.or(any);
     }
 
-    /** Ses suspensions en cours. */
+    /**
+     * Ses suspensions en cours.
+     */
     private static Subquery<Integer> suspensions(Root<Account> account, CriteriaQuery<?> query, CriteriaBuilder criteria, Instant now) {
         Subquery<Integer> found = query.subquery(Integer.class);
         Join<Object, Object> suspension = found.correlate(account).join("suspensions");
@@ -101,7 +115,9 @@ public record AccountFilter(@Nullable String text, Set<AccountIdentifier> named,
                 criteria.or(criteria.isNull(suspension.get("until")), criteria.greaterThan(suspension.<Instant>get("until"), now)));
     }
 
-    /** Ses droits Premium en cours. */
+    /**
+     * Ses droits Premium en cours.
+     */
     private static Subquery<Integer> premiums(Root<Account> account, CriteriaQuery<?> query, CriteriaBuilder criteria, Instant now) {
         Subquery<Integer> found = query.subquery(Integer.class);
         Join<Object, Object> premium = found.correlate(account).join("premiums");

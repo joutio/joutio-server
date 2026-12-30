@@ -1,0 +1,241 @@
+package com.joutio.screen.service;
+
+import com.joutio.game.event.GameEvent.GameCancelled;
+import com.joutio.game.event.GameEvent.GameCreated;
+import com.joutio.game.event.GameEvent.GameEnded;
+import com.joutio.game.event.GameEvent;
+import com.joutio.identity.event.AccountEvent.AccountBirthDateUpdated;
+import com.joutio.identity.event.AccountEvent.AccountPremiumExpired;
+import com.joutio.identity.event.AccountEvent.AccountPremiumGranted;
+import com.joutio.identity.event.AccountEvent.AccountPremiumRevoked;
+import com.joutio.identity.event.AccountEvent.AccountReinstated;
+import com.joutio.identity.event.AccountEvent.AccountStaffGranted;
+import com.joutio.identity.event.AccountEvent.AccountStaffRevoked;
+import com.joutio.identity.event.AccountEvent.AccountSuspended;
+import com.joutio.identity.event.AccountEvent.AccountTermsAccepted;
+import com.joutio.identity.event.AccountEvent.SocialProviderLinked;
+import com.joutio.identity.event.AccountEvent;
+import com.joutio.identity.service.AccountService;
+import com.joutio.matchmaking.event.ChallengeEvent;
+import com.joutio.media.event.MediaEvent;
+import com.joutio.matchmaking.event.MatchmakingEvent;
+import com.joutio.matchmaking.event.RoomEvent;
+import com.joutio.notification.event.NotificationEvent;
+import com.joutio.notification.event.NotificationEvent.NotificationCreated;
+import com.joutio.notification.event.NotificationPreferencesEvent;
+import com.joutio.player.event.BlockEvent;
+import com.joutio.player.event.FollowEvent;
+import com.joutio.player.event.PlayerEvent.PlayerAutoTrainUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerBannerUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerBioUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerCountryUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerLanguageUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerPseudonymUpdated;
+import com.joutio.player.event.PlayerEvent;
+import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.presence.service.PlayerQueueService;
+import com.joutio.presence.valueobject.PlayerQueue;
+import com.joutio.progression.event.DuelRewardEvent.DuelRecorded;
+import com.joutio.progression.event.LockerEvent;
+import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
+import com.joutio.progression.event.PlayerProgressEvent.RewardUnlocked;
+import com.joutio.screen.view.FeedSignal.Type;
+import com.joutio.screen.view.FeedSignal;
+import com.joutio.topic.event.QuestionEvent;
+import com.joutio.topic.event.QuestionEvent.QuestionDifficultyUpdated;
+import com.joutio.topic.event.TopicEvent.TopicMemberRemoved;
+import com.joutio.topic.event.TopicEvent;
+import com.joutio.topic.event.TopicFollowEvent;
+import com.joutio.topic.service.TopicService;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import com.joutio.moderation.event.ContentNoticeDecided;
+import com.joutio.moderation.event.ContentNoticeReceived;
+import com.joutio.moderation.event.PlayerReportEvent;
+import com.joutio.moderation.event.PlayerReportEvent.PlayerReportReviewed;
+import com.joutio.moderation.event.PlayerReportEvent.PlayerReported;
+import com.joutio.moderation.event.QuestionReportEvent;
+import com.joutio.moderation.event.QuestionReportEvent.QuestionReportDismissed;
+import com.joutio.moderation.event.QuestionReportEvent.QuestionReportResolved;
+import com.joutio.moderation.event.QuestionReportEvent.QuestionReported;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/**
+ * Le fil personnel, {@code /user/queue/feed} : dit aux joueurs connectés ce qui vient d'être validé. Un signal perdu n'est
+ * jamais rejoué, le client relit ses écrans à chaque reconnexion.
+ */
+@Service
+@Async
+@RequiredArgsConstructor
+class FeedService {
+
+    private final PlayerQueueService messages;
+    private final TopicService topics;
+    private final AccountService accounts;
+    private final NotificationsScreenService notifications;
+
+    @TransactionalEventListener
+    void on(BlockEvent event) {
+        signal(event.blocker(), Type.BLOCKS, event.blocked().id());
+        signal(event.blocked(), Type.BLOCKS, event.blocker().id());
+    }
+
+    @TransactionalEventListener
+    void on(FollowEvent event) {
+        signal(event.follower(), Type.FOLLOWS, event.followed().id());
+        signal(event.followed(), Type.FOLLOWS, event.follower().id());
+    }
+
+    @TransactionalEventListener({PlayerPseudonymUpdated.class, PlayerBioUpdated.class, PlayerCountryUpdated.class, PlayerBannerUpdated.class})
+    void onProfile(PlayerEvent event) {
+        signal(event.player(), Type.PROFILE);
+    }
+
+    @TransactionalEventListener({PlayerLanguageUpdated.class, PlayerAutoTrainUpdated.class})
+    void onSettings(PlayerEvent event) {
+        signal(event.player(), Type.SETTINGS);
+    }
+
+    @TransactionalEventListener({SocialProviderLinked.class, AccountBirthDateUpdated.class, AccountTermsAccepted.class, AccountStaffGranted.class, AccountStaffRevoked.class})
+    void onAccount(AccountEvent event) {
+        signal(player(event), Type.ACCOUNT);
+    }
+
+    @TransactionalEventListener({AccountPremiumGranted.class, AccountPremiumRevoked.class, AccountPremiumExpired.class})
+    void onPremium(AccountEvent event) {
+        signal(player(event), Type.ACCOUNT, Type.PROFILE, Type.LOCKER);
+        signalStaff();
+    }
+
+    @TransactionalEventListener({AccountSuspended.class, AccountReinstated.class})
+    void onSuspension(AccountEvent event) {
+        signal(player(event), Type.ACCOUNT, Type.PROFILE);
+        signalStaff();
+    }
+
+    @TransactionalEventListener
+    void on(TopicFollowEvent event) {
+        signal(event.player(), Type.FOLLOWED_TOPICS, event.topic().id());
+    }
+
+    @TransactionalEventListener
+    void on(TopicEvent event) {
+        event.team().forEach(player -> signal(player, Type.WORKSHOP, event.topic().id()));
+        if (event instanceof TopicMemberRemoved removed) {
+            signal(removed.member(), Type.WORKSHOP, event.topic().id());
+        }
+        signalStaff();
+    }
+
+    @TransactionalEventListener
+    void on(QuestionEvent event) {
+        topics.team(event.topic()).forEach(player -> signal(player, Type.WORKSHOP, event.topic().id()));
+        // Une difficulté se corrige au fil des parties : rien à modérer.
+        if (!(event instanceof QuestionDifficultyUpdated)) {
+            signalStaff();
+        }
+    }
+
+    @TransactionalEventListener({QuestionReported.class, QuestionReportResolved.class, QuestionReportDismissed.class})
+    void on(QuestionReportEvent event) {
+        topics.team(event.topic()).forEach(player -> signal(player, Type.WORKSHOP, event.topic().id()));
+        signalStaff();
+    }
+
+    @TransactionalEventListener({PlayerReported.class, PlayerReportReviewed.class})
+    void on(PlayerReportEvent event) {
+        signalStaff();
+    }
+
+    @TransactionalEventListener({ContentNoticeReceived.class, ContentNoticeDecided.class})
+    void onContentNotice() {
+        signalStaff();
+    }
+
+    @TransactionalEventListener({GameCreated.class, GameEnded.class, GameCancelled.class})
+    void on(GameEvent event) {
+        event.players().forEach(player -> signal(player, Type.GAMES, event.game().id()));
+    }
+
+    @TransactionalEventListener
+    void on(DuelRecorded event) {
+        signal(event.player(), Type.GAME_REWARD, event.game().id());
+        signal(event.player(), Type.PROGRESSION);
+    }
+
+    @TransactionalEventListener
+    void on(BadgeEarned event) {
+        signal(event.player(), Type.PROGRESSION);
+    }
+
+    @TransactionalEventListener
+    void on(RewardUnlocked event) {
+        signal(event.player(), Type.PROGRESSION, Type.LOCKER);
+    }
+
+    @TransactionalEventListener
+    void on(LockerEvent event) {
+        signal(event.player(), Type.LOCKER, Type.PROFILE);
+    }
+
+    @TransactionalEventListener
+    void on(ChallengeEvent event) {
+        signal(event.issuer(), Type.CHALLENGES, event.challenge().id());
+        signal(event.opponent(), Type.CHALLENGES, event.challenge().id());
+    }
+
+    @TransactionalEventListener
+    void on(RoomEvent event) {
+        event.players().forEach(player -> signal(player, Type.ROOMS, event.room().id()));
+    }
+
+    @TransactionalEventListener
+    void on(MatchmakingEvent event) {
+        signal(event.player(), Type.MATCHMAKINGS, event.matchmaking().id());
+    }
+
+    @TransactionalEventListener
+    void on(NotificationEvent event) {
+        signal(event.recipient(), Type.NOTIFICATIONS);
+    }
+
+    @TransactionalEventListener
+    void on(NotificationPreferencesEvent event) {
+        signal(event.player(), Type.SETTINGS);
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MediaEvent event) {
+        signalStaff();
+    }
+
+    /** Le toast : la ligne composée, relue après validation. */
+    @TransactionalEventListener
+    void toast(NotificationCreated event) {
+        notifications.item(event.recipient(), event.notification())
+                .ifPresent(item -> messages.send(event.recipient(), PlayerQueue.NOTIFICATIONS, item));
+    }
+
+    private static PlayerIdentifier player(AccountEvent event) {
+        return new PlayerIdentifier(event.account().id());
+    }
+
+    /** Quelque chose a changé dans ce que le staff administre. */
+    private void signalStaff() {
+        accounts.staff().forEach(account -> signal(new PlayerIdentifier(account.id()), Type.MODERATION));
+    }
+
+    /** Un signal qui porte sur le joueur lui-même. */
+    private void signal(PlayerIdentifier player, Type... types) {
+        for (Type type : types) {
+            messages.send(player, PlayerQueue.FEED, new FeedSignal(type, List.of()));
+        }
+    }
+
+    private void signal(PlayerIdentifier player, Type type, UUID id) {
+        messages.send(player, PlayerQueue.FEED, new FeedSignal(type, List.of(id.toString())));
+    }
+}

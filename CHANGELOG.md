@@ -1,3 +1,9 @@
+## [0.2.0](https://github.com/joutio/joutio-server/compare/v0.1.0...v0.2.0) (2026-12-30)
+
+### Features
+
+* report a bug from the apps and the site, and say when a player was last seen ([2beb172](https://github.com/joutio/joutio-server/commit/2beb172ac0109fa5276bea1c88b8dc82384fbefe))
+
 ## [0.1.0](https://github.com/joutio/joutio-server/compare/v0.0.1...v0.1.0) (2026-12-30)
 
 ### Features

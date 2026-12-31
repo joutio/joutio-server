@@ -1,3 +1,9 @@
+## [0.12.0](https://github.com/joutio/joutio-server/compare/v0.11.0...v0.12.0) (2026-12-31)
+
+### Features
+
+* **notification:** push new players to the staff ([b1f518e](https://github.com/joutio/joutio-server/commit/b1f518e6edf8a5e70083d41c34f9f17e8e00242f))
+
 ## [0.11.0](https://github.com/joutio/joutio-server/compare/v0.10.0...v0.11.0) (2026-12-31)
 
 ### Features

@@ -51,7 +51,7 @@ class ExpoService {
     }
 
     /** Ce que l'app lit pour router le toucher sur la notification. */
-    record PushData(String notificationId, String userId, String type, String sourceId, @Nullable String gameId, String expiresAt) {}
+    record PushData(String notificationId, String userId, String type, String sourceId, @Nullable String gameId, @Nullable String roomId, String expiresAt) {}
 
     record Message(String to, String title, String body, String sound, String priority, String channelId, long ttl, PushData data) {}
 
@@ -144,6 +144,7 @@ class ExpoService {
                         message.getType().name(),
                         message.getSource().toString(),
                         message.getGame() == null ? null : message.getGame().getId().id().toString(),
+                        message.getRoom() == null ? null : message.getRoom().getId().id().toString(),
                         message.getExpiresAt().toString()));
     }
 
@@ -153,6 +154,9 @@ class ExpoService {
         }
         if (message.getType() == NotificationType.WIZZ) {
             return "Ton adversaire t'attend dans le salon.";
+        }
+        if (message.getType() == NotificationType.CHAT_MESSAGE) {
+            return "Ton adversaire t'a envoyé un message.";
         }
         return message.getGame() == null ? "Tu as reçu un nouveau défi." : "Ton adversaire te propose une revanche.";
     }

@@ -11,13 +11,13 @@ import java.util.Objects;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/** L'écran d'un salon. Les joueurs assis y sont, l'initiateur d'abord, le bot d'un entraînement compris. */
+/** L'écran d'un salon. Les joueurs assis y sont, l'initiateur d'abord, le bot d'un entraînement compris. {@code chat} : rien sans adversaire à qui parler. */
 public record RoomScreen(RoomIdentifier roomId, RoomOrigin origin, TopicItem topic, List<DuelPlayerCard> players,
-                         @Nullable BotDifficulty botDifficulty, RoomState state) {
+                         @Nullable BotDifficulty botDifficulty, RoomState state, @Nullable ChatItem chat) {
 
-    public static RoomScreen of(Room room, TopicItem topic, Map<PlayerIdentifier, DuelPlayerCard> cards) {
+    public static RoomScreen of(Room room, TopicItem topic, Map<PlayerIdentifier, DuelPlayerCard> cards, @Nullable ChatItem chat) {
         return new RoomScreen(room.getId(), room.getOrigin(), topic,
-                seated(room).stream().map(cards::get).filter(Objects::nonNull).toList(), room.getBot(), RoomState.of(room));
+                seated(room).stream().map(cards::get).filter(Objects::nonNull).toList(), room.getBot(), RoomState.of(room), chat);
     }
 
     /** Les places occupées : {@code Room.players()} ne rend que les humains. */

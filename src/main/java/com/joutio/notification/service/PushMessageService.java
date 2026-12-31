@@ -1,6 +1,7 @@
 package com.joutio.notification.service;
 
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
+import com.joutio.notification.aggregate.Notification;
 import com.joutio.notification.aggregate.PushDevice;
 import com.joutio.notification.aggregate.PushMessage;
 import com.joutio.notification.configuration.PushProperties;
@@ -74,7 +75,7 @@ public class PushMessageService {
             return;
         }
         notifications.findById(event.notification())
-                .filter(it -> it.getType().pushed())
+                .filter(Notification::pushed)
                 .ifPresent(notification -> devices.of(event.recipient())
                         .forEach(device -> messages.save(new PushMessage(notification, device, clock.instant()))));
     }

@@ -1,5 +1,10 @@
 package com.joutio.notification.aggregate;
 
+import com.joutio.chat.valueobject.MessageContent;
+import com.joutio.chat.valueobject.MessageContent.EmoteMessage;
+import com.joutio.chat.valueobject.MessageContent.QuickReplyMessage;
+import com.joutio.chat.valueobject.QuickReply;
+import com.joutio.collection.valueobject.Cosmetic;
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.matchmaking.aggregate.Room;
@@ -39,18 +44,23 @@ public class Notification extends AbstractAggregateRoot<Notification> implements
     private final NotificationIdentifier id;
     private final Association<Player, PlayerIdentifier> recipient;
     private final @Enumerated(EnumType.STRING) NotificationType type;
-    /** Le défi, le salon, le signalement, le suiveur, la suspension, le sujet ou le contenu signalé à l'origine. */
+    /** Le défi, le salon, le fil de discussion, le signalement, le suiveur, la suspension, le sujet ou le contenu signalé à l'origine. */
     private final UUID source;
     private final Instant occurredAt;
     private final Instant createdAt;
     private @Nullable Association<Player, PlayerIdentifier> actor;
     private @Nullable Pseudonym pseudonym;
     private @Nullable Association<Topic, TopicIdentifier> topic;
-    /** La partie d'origine d'une revanche. */
+    /** La partie d'origine d'une revanche, ou celle dont on parle. */
     private @Nullable Association<Game, GameIdentifier> game;
-    /** Le salon d'un défi accepté, tant qu'il attend ses joueurs. */
+    /** Le salon d'un défi accepté ou d'un message, tant qu'il attend ses joueurs. */
     private @Nullable Association<Room, RoomIdentifier> room;
     private @Nullable @Enumerated(EnumType.STRING) TopicUnpublishReason reason;
+    /** Ce que dit un message : l'un ou l'autre. */
+    private @Nullable @Enumerated(EnumType.STRING) Cosmetic emote;
+    private @Nullable @Enumerated(EnumType.STRING) QuickReply quickReply;
+    /** Elle remplace une ligne pas encore lue : le téléphone a déjà sonné. */
+    private boolean quiet;
     private @Nullable Instant expiresAt;
     private @Nullable Instant readAt;
     private @Version Long version;
@@ -83,6 +93,29 @@ public class Notification extends AbstractAggregateRoot<Notification> implements
     public Notification rematchOf(@Nullable GameIdentifier game) {
         this.game = game == null ? null : Association.forId(game);
         return this;
+    }
+
+    public Notification resultOf(GameIdentifier game) {
+        this.game = Association.forId(game);
+        return this;
+    }
+
+    public Notification saying(MessageContent content) {
+        switch (content) {
+            case EmoteMessage(Cosmetic sent) -> emote = sent;
+            case QuickReplyMessage(QuickReply sent) -> quickReply = sent;
+        }
+        return this;
+    }
+
+    public Notification quietly() {
+        quiet = true;
+        return this;
+    }
+
+    /** Part aussi sur le téléphone. */
+    public boolean pushed() {
+        return type.pushed() && !quiet;
     }
 
     public Notification opening(RoomIdentifier room) {

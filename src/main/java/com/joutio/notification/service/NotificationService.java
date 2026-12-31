@@ -1,5 +1,10 @@
 package com.joutio.notification.service;
 
+import com.joutio.chat.event.ChatEvent.ChatRead;
+import com.joutio.chat.event.ChatEvent.MessageSent;
+import com.joutio.chat.service.ChatService;
+import com.joutio.game.event.GameResultEvent.ResultEntered;
+import com.joutio.game.service.GameResultService;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.identity.event.AccountEvent.AccountSuspended;
 import com.joutio.identity.service.AccountService;
@@ -69,6 +74,8 @@ public class NotificationService {
     private final TopicService topics;
     private final ChallengeService challenges;
     private final RoomService rooms;
+    private final GameResultService results;
+    private final ChatService chats;
     private final AccountService accounts;
     private final Clock clock;
 
@@ -176,6 +183,42 @@ public class NotificationService {
     @ApplicationModuleListener
     void on(RoomEntered event) {
         withdraw(NotificationType.WIZZ, event.room().id(), event.player());
+        notifications.findByTypeAndRecipientAndRoom(NotificationType.CHAT_MESSAGE, Association.forId(event.player()), Association.forId(event.room()))
+                .forEach(this::remove);
+    }
+
+    @ApplicationModuleListener
+    void on(ResultEntered event) {
+        notifications.findByTypeAndRecipientAndGame(NotificationType.CHAT_MESSAGE, Association.forId(event.player()), Association.forId(event.game()))
+                .forEach(this::remove);
+    }
+
+    /**
+     * Une seule ligne par fil, qui dit le dernier message. Rien si le destinataire est au salon ou au résultat, ou s'il a déjà lu.
+     * Le téléphone ne sonne qu'au premier message d'une série non lue.
+     */
+    @ApplicationModuleListener
+    void on(MessageSent event) {
+        if (there(event)) {
+            return;
+        }
+        chats.find(event.chat()).filter(chat -> chat.unread(event.recipient()) > 0).flatMap(chat -> chat.message(event.message())).ifPresent(message -> {
+            Notification notification = by(draft(event.recipient(), NotificationType.CHAT_MESSAGE, event.chat().id(), event.sentAt()), event.author())
+                    .saying(message.content());
+            if (event.game() != null) {
+                notification.resultOf(event.game());
+            } else {
+                rooms.find(event.room()).filter(Room::waiting).ifPresent(room -> notification.opening(room.getId()));
+            }
+            boolean unread = notifications.findByTypeAndSource(NotificationType.CHAT_MESSAGE, event.chat().id()).stream()
+                    .anyMatch(it -> it.getRecipient().pointsTo(event.recipient()) && it.getReadAt() == null);
+            replace(unread ? notification.quietly() : notification, false);
+        });
+    }
+
+    @ApplicationModuleListener
+    void on(ChatRead event) {
+        withdraw(NotificationType.CHAT_MESSAGE, event.chat().id(), event.player());
     }
 
     @ApplicationModuleListener
@@ -290,6 +333,13 @@ public class NotificationService {
         PlayerIdentifier player = new PlayerIdentifier(event.account().id());
         notifications.findByRecipient(Association.forId(player)).forEach(notifications::delete);
         notifications.findByActor(Association.forId(player)).forEach(notifications::delete);
+    }
+
+    /** Il a sous les yeux l'écran où le message apparaît. */
+    private boolean there(MessageSent event) {
+        return event.game() != null
+                ? results.present(event.game(), event.recipient())
+                : rooms.find(event.room()).filter(room -> room.present(event.recipient())).isPresent();
     }
 
     private boolean inTeam(TopicIdentifier topic, PlayerIdentifier player) {

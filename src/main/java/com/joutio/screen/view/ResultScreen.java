@@ -29,13 +29,14 @@ import org.jspecify.annotations.Nullable;
  * @param opponentPresent l'adversaire regarde encore ce résultat
  * @param streakDay la série atteinte quand ce duel ouvre un jour joué du lecteur
  * @param rounds    les manches closes, dans l'ordre
+ * @param chat      le fil commencé au salon ; rien contre le bot
  */
 public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable PlayerIdentifier forfeiterId,
                            @Nullable CancelReason cancelReason, TopicItem topic, DuelPlayerCard me,
                            @Nullable DuelPlayerCard opponent, boolean opponentPresent, @Nullable BotDifficulty botDifficulty, int myScore,
                            int opponentScore, Tally tally, @Nullable Gains gains, @Nullable Elo elo,
                            @Nullable Mastery mastery, List<BadgeItem> badges, @Nullable Streaks streaks,
-                           @Nullable Integer streakDay, List<ReviewRound> rounds) {
+                           @Nullable Integer streakDay, List<ReviewRound> rounds, @Nullable ChatItem chat) {
 
     /** Le décompte des points du lecteur sur les manches closes. */
     public record Tally(int basePoints, int speedBonus, int correctAnswers, int fastAnswers, int answeredRounds,
@@ -66,7 +67,7 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
                           TopicMastery mastery, Streaks streaks) {}
 
     public static ResultScreen of(Game game, PlayerIdentifier reader, boolean opponentPresent,
-                                  Map<PlayerIdentifier, DuelPlayerCard> cards, Language language, @Nullable Counted counted) {
+                                  Map<PlayerIdentifier, DuelPlayerCard> cards, Language language, @Nullable Counted counted, @Nullable ChatItem chat) {
         Seat me = game.seatOf(reader);
         PlayedTopic topic = game.playedTopic();
         PlayerIdentifier opponent = game.players().get(me.other().ordinal());
@@ -90,7 +91,7 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
                 TopicItem.of(topic, language), cards.get(reader), cards.get(opponent),
                 opponentPresent, game.getBot(), game.score(me),
                 game.score(me.other()), tallyOf(closed, me), gains, elo, mastery, badges, streaks, streakDay,
-                closed.stream().map(it -> ReviewRound.of(it, me, language)).toList());
+                closed.stream().map(it -> ReviewRound.of(it, me, language)).toList(), chat);
     }
 
     private static Tally tallyOf(List<Round> closed, Seat me) {

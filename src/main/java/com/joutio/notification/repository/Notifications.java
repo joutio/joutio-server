@@ -1,5 +1,7 @@
 package com.joutio.notification.repository;
 
+import com.joutio.game.aggregate.Game;
+import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.matchmaking.aggregate.Room;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.notification.aggregate.Notification;
@@ -37,6 +39,10 @@ public interface Notifications extends Repository<Notification, NotificationIden
     List<Notification> findByTypeAndSource(NotificationType type, UUID source);
 
     List<Notification> findByRoom(Association<Room, RoomIdentifier> room);
+
+    List<Notification> findByTypeAndRecipientAndRoom(NotificationType type, Association<Player, PlayerIdentifier> recipient, Association<Room, RoomIdentifier> room);
+
+    List<Notification> findByTypeAndRecipientAndGame(NotificationType type, Association<Player, PlayerIdentifier> recipient, Association<Game, GameIdentifier> game);
 
     List<Notification> findByExpiresAtLessThanEqual(Instant now);
 }

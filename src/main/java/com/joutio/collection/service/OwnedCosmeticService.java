@@ -3,11 +3,15 @@ package com.joutio.collection.service;
 import com.joutio.collection.aggregate.OwnedCosmetic;
 import com.joutio.collection.repository.OwnedCosmetics;
 import com.joutio.collection.valueobject.Cosmetic;
+import com.joutio.collection.valueobject.CosmeticType;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
+import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.service.AccountService;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
 import com.joutio.shared.exception.ConcurrentChange;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -25,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OwnedCosmeticService {
 
     private final OwnedCosmetics ownedCosmetics;
+    private final AccountService accounts;
 
     @Transactional(readOnly = true)
     public List<OwnedCosmetic> of(PlayerIdentifier player) {
@@ -34,6 +39,14 @@ public class OwnedCosmeticService {
     @Transactional(readOnly = true)
     public Set<Cosmetic> cosmetics(PlayerIdentifier player) {
         return of(player).stream().map(OwnedCosmetic::getCosmetic).collect(Collectors.toSet());
+    }
+
+    /** Ceux de ce type qu'il peut utiliser, dans l'ordre du catalogue : offerts à tous, possédés ou prêtés par Premium. */
+    @Transactional(readOnly = true)
+    public List<Cosmetic> usable(PlayerIdentifier player, CosmeticType type) {
+        boolean premium = accounts.premium(new AccountIdentifier(player.id()));
+        Set<Cosmetic> owned = cosmetics(player);
+        return Arrays.stream(Cosmetic.values()).filter(it -> it.getType() == type && it.usable(premium, owned)).toList();
     }
 
     /** Reçu deux fois, un badge ne donne son cosmétique qu'une fois. */

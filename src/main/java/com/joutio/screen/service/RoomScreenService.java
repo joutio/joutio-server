@@ -23,11 +23,12 @@ public class RoomScreenService {
     private final RoomService rooms;
     private final PlayerService players;
     private final DuelPlayerService duelPlayers;
+    private final ChatItemService chats;
 
     public RoomScreen of(PlayerIdentifier me, RoomIdentifier id) {
         Room room = rooms.find(id).orElseThrow(RoomNotFound::new);
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
         return RoomScreen.of(room, TopicItem.of(room.playedTopic(), language),
-                duelPlayers.cards(RoomScreen.seated(room)));
+                duelPlayers.cards(RoomScreen.seated(room)), chats.of(room, me));
     }
 }

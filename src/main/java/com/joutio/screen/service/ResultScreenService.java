@@ -37,13 +37,14 @@ public class ResultScreenService {
     private final PlayerStatisticsService statistics;
     private final TopicMasteryService masteries;
     private final DuelPlayerService duelPlayers;
+    private final ChatItemService chats;
 
     public ResultScreen of(PlayerIdentifier me, GameIdentifier id) {
         Game game = games.find(id).filter(it -> it.players().contains(me))
                 .orElseThrow(GameNotFound::new);
         PlayerIdentifier opponent = game.players().stream().filter(it -> !it.equals(me)).findFirst().orElseThrow();
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
-        return ResultScreen.of(game, me, results.present(id, opponent), duelPlayers.cards(game.players()), language, counted(me, opponent, game));
+        return ResultScreen.of(game, me, results.present(id, opponent), duelPlayers.cards(game.players()), language, counted(me, opponent, game), chats.of(game, me));
     }
 
     /** Rien avant le comptage, ni jamais pour un entraînement. */

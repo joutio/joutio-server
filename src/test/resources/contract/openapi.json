@@ -1376,6 +1376,7 @@
                 "FOLLOW",
                 "ROOM",
                 "REMATCH",
+                "MESSAGE",
                 "QUESTION",
                 "ACCOUNT"
               ]
@@ -1414,6 +1415,7 @@
                 "FOLLOW",
                 "ROOM",
                 "REMATCH",
+                "MESSAGE",
                 "QUESTION",
                 "ACCOUNT"
               ]
@@ -6608,6 +6610,136 @@
           }
         }
       }
+    },
+    "/api/rooms/{roomId}/chat/read": {
+      "put": {
+        "tags": [
+          "chat-controller"
+        ],
+        "operationId": "readInRoom",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/games/{gameId}/chat/read": {
+      "put": {
+        "tags": [
+          "chat-controller"
+        ],
+        "operationId": "readAfterGame",
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/chat/messages": {
+      "post": {
+        "tags": [
+          "chat-controller"
+        ],
+        "operationId": "sendInRoom",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageCreated"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/{gameId}/chat/messages": {
+      "post": {
+        "tags": [
+          "chat-controller"
+        ],
+        "operationId": "sendAfterGame",
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageCreated"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9841,6 +9973,7 @@
                 "FOLLOW",
                 "ROOM",
                 "REMATCH",
+                "MESSAGE",
                 "QUESTION",
                 "ACCOUNT"
               ]
@@ -9945,6 +10078,7 @@
       "RoomScreen": {
         "required": [
           "botDifficulty",
+          "chat",
           "origin",
           "players",
           "roomId",
@@ -9986,6 +10120,14 @@
           },
           "state": {
             "$ref": "#/components/schemas/RoomState"
+          },
+          "chat": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatItem"
+              }
+            ]
           }
         }
       },
@@ -10885,9 +11027,11 @@
         "required": [
           "actor",
           "createdAt",
+          "emote",
           "expiresAt",
           "gameId",
           "notificationId",
+          "quickReply",
           "read",
           "roomId",
           "sourceId",
@@ -10912,6 +11056,7 @@
               "TOPIC_UNPUBLISHED",
               "TOPIC_MEMBER_ADDED",
               "ACCOUNT_SUSPENDED",
+              "CHAT_MESSAGE",
               "PLAYER_REPORTED",
               "CONTENT_NOTICE_RECEIVED"
             ]
@@ -10949,6 +11094,47 @@
             "enum": [
               "NOT_ENOUGH_QUESTIONS",
               "ACCOUNT_DELETION"
+            ]
+          },
+          "emote": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BASE_AVATAR",
+              "MICAH_AVATAR",
+              "LORELEI_AVATAR",
+              "NOTIONISTS_AVATAR",
+              "CLAP_EMOTE",
+              "FIRE_EMOTE",
+              "LAUGH_EMOTE",
+              "OUCH_EMOTE",
+              "GG_EMOTE",
+              "WAVE_EMOTE",
+              "READY_EMOTE",
+              "COOL_EMOTE",
+              "HEART_EMOTE",
+              "WINK_EMOTE",
+              "STAR_EMOTE",
+              "ROCKET_EMOTE",
+              "SKULL_EMOTE",
+              "CROWN_EMOTE"
+            ]
+          },
+          "quickReply": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HELLO",
+              "ARE_YOU_READY",
+              "COMING",
+              "TWO_MINUTES",
+              "GOOD_LUCK",
+              "WELL_PLAYED",
+              "GOOD_GAME",
+              "THANKS",
+              "UNLUCKY",
+              "PLAY_AGAIN",
+              "SEE_YOU"
             ]
           },
           "expiresAt": {
@@ -11783,6 +11969,7 @@
           "badges",
           "botDifficulty",
           "cancelReason",
+          "chat",
           "elo",
           "forfeiterId",
           "gains",
@@ -11915,6 +12102,14 @@
             "items": {
               "$ref": "#/components/schemas/ReviewRound"
             }
+          },
+          "chat": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatItem"
+              }
+            ]
           }
         }
       },
@@ -12608,6 +12803,7 @@
               "CHALLENGES",
               "MATCHMAKINGS",
               "ROOMS",
+              "CHATS",
               "NOTIFICATIONS",
               "PROFILE",
               "SETTINGS",
@@ -14874,6 +15070,208 @@
             "minLength": 0,
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "SendMessageRequest": {
+        "required": [
+          "emote",
+          "quickReply"
+        ],
+        "type": "object",
+        "properties": {
+          "emote": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BASE_AVATAR",
+              "MICAH_AVATAR",
+              "LORELEI_AVATAR",
+              "NOTIONISTS_AVATAR",
+              "CLAP_EMOTE",
+              "FIRE_EMOTE",
+              "LAUGH_EMOTE",
+              "OUCH_EMOTE",
+              "GG_EMOTE",
+              "WAVE_EMOTE",
+              "READY_EMOTE",
+              "COOL_EMOTE",
+              "HEART_EMOTE",
+              "WINK_EMOTE",
+              "STAR_EMOTE",
+              "ROCKET_EMOTE",
+              "SKULL_EMOTE",
+              "CROWN_EMOTE"
+            ]
+          },
+          "quickReply": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HELLO",
+              "ARE_YOU_READY",
+              "COMING",
+              "TWO_MINUTES",
+              "GOOD_LUCK",
+              "WELL_PLAYED",
+              "GOOD_GAME",
+              "THANKS",
+              "UNLUCKY",
+              "PLAY_AGAIN",
+              "SEE_YOU"
+            ]
+          }
+        }
+      },
+      "MessageCreated": {
+        "required": [
+          "messageId"
+        ],
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ChatItem": {
+        "required": [
+          "emotes",
+          "messages",
+          "quickReplies",
+          "status",
+          "unread"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REPLY_AWAITED",
+              "ENDED"
+            ]
+          },
+          "unread": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatItemMessage"
+            }
+          },
+          "emotes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BASE_AVATAR",
+                "MICAH_AVATAR",
+                "LORELEI_AVATAR",
+                "NOTIONISTS_AVATAR",
+                "CLAP_EMOTE",
+                "FIRE_EMOTE",
+                "LAUGH_EMOTE",
+                "OUCH_EMOTE",
+                "GG_EMOTE",
+                "WAVE_EMOTE",
+                "READY_EMOTE",
+                "COOL_EMOTE",
+                "HEART_EMOTE",
+                "WINK_EMOTE",
+                "STAR_EMOTE",
+                "ROCKET_EMOTE",
+                "SKULL_EMOTE",
+                "CROWN_EMOTE"
+              ]
+            }
+          },
+          "quickReplies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "HELLO",
+                "ARE_YOU_READY",
+                "COMING",
+                "TWO_MINUTES",
+                "GOOD_LUCK",
+                "WELL_PLAYED",
+                "GOOD_GAME",
+                "THANKS",
+                "UNLUCKY",
+                "PLAY_AGAIN",
+                "SEE_YOU"
+              ]
+            }
+          }
+        }
+      },
+      "ChatItemMessage": {
+        "required": [
+          "authorId",
+          "emote",
+          "messageId",
+          "quickReply",
+          "sentAt"
+        ],
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "emote": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BASE_AVATAR",
+              "MICAH_AVATAR",
+              "LORELEI_AVATAR",
+              "NOTIONISTS_AVATAR",
+              "CLAP_EMOTE",
+              "FIRE_EMOTE",
+              "LAUGH_EMOTE",
+              "OUCH_EMOTE",
+              "GG_EMOTE",
+              "WAVE_EMOTE",
+              "READY_EMOTE",
+              "COOL_EMOTE",
+              "HEART_EMOTE",
+              "WINK_EMOTE",
+              "STAR_EMOTE",
+              "ROCKET_EMOTE",
+              "SKULL_EMOTE",
+              "CROWN_EMOTE"
+            ]
+          },
+          "quickReply": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HELLO",
+              "ARE_YOU_READY",
+              "COMING",
+              "TWO_MINUTES",
+              "GOOD_LUCK",
+              "WELL_PLAYED",
+              "GOOD_GAME",
+              "THANKS",
+              "UNLUCKY",
+              "PLAY_AGAIN",
+              "SEE_YOU"
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

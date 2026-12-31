@@ -37,6 +37,10 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.presence.service.PlayerQueueService;
 import com.joutio.presence.valueobject.PlayerQueue;
 import com.joutio.progression.event.DuelGainsEvent.DuelRecorded;
+import com.joutio.chat.event.ChatEvent;
+import com.joutio.chat.event.ChatEvent.ChatDeleted;
+import com.joutio.chat.event.ChatEvent.ChatRead;
+import com.joutio.chat.event.ChatEvent.MessageSent;
 import com.joutio.collection.event.LoadoutEvent;
 import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
 import com.joutio.collection.event.OwnedCosmeticEvent;
@@ -48,6 +52,7 @@ import com.joutio.topic.event.TopicEvent.TopicMemberRemoved;
 import com.joutio.topic.event.TopicEvent;
 import com.joutio.topic.event.TopicFollowEvent;
 import com.joutio.topic.service.TopicService;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -203,6 +208,24 @@ class FeedService {
     @TransactionalEventListener
     void on(RoomEvent event) {
         event.players().forEach(player -> signal(player, Type.ROOMS, event.room().id()));
+    }
+
+    /** Un fil se lit au salon ou au résultat : le signal nomme les deux. */
+    @TransactionalEventListener
+    void on(ChatEvent event) {
+        List<PlayerIdentifier> concerned = switch (event) {
+            case MessageSent sent -> List.of(sent.author(), sent.recipient());
+            case ChatRead read -> List.of(read.player());
+            case ChatDeleted deleted -> deleted.players();
+        };
+        List<String> screens = new ArrayList<>();
+        if (event.room() != null) {
+            screens.add(event.room().id().toString());
+        }
+        if (event.game() != null) {
+            screens.add(event.game().id().toString());
+        }
+        concerned.forEach(player -> messages.send(player, PlayerQueue.FEED, new FeedSignal(Type.CHATS, screens)));
     }
 
     @TransactionalEventListener

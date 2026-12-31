@@ -4,6 +4,6 @@ package com.joutio.collection.valueobject;
 public enum CosmeticType {
     /** Se porte depuis l'éditeur d'avatar. */
     AVATAR_STYLE,
-    /** S'envoie à l'adversaire, sur le résultat d'un duel. */
+    /** S'envoie à l'adversaire, dans le chat d'une partie. */
     EMOTE
 }

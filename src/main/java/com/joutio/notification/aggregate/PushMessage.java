@@ -2,6 +2,8 @@ package com.joutio.notification.aggregate;
 
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.matchmaking.aggregate.Room;
+import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.notification.identifier.PushMessageIdentifier;
 import com.joutio.notification.valueobject.NotificationType;
 import com.joutio.notification.valueobject.PushMessageRules;
@@ -37,6 +39,7 @@ public class PushMessage extends AbstractAggregateRoot<PushMessage> implements A
     private final @Enumerated(EnumType.STRING) NotificationType type;
     private final UUID source;
     private final @Nullable Association<Game, GameIdentifier> game;
+    private final @Nullable Association<Room, RoomIdentifier> room;
     private final Instant expiresAt;
     private final Instant createdAt;
     private @Enumerated(EnumType.STRING) PushStatus status = PushStatus.PENDING;
@@ -54,6 +57,7 @@ public class PushMessage extends AbstractAggregateRoot<PushMessage> implements A
         this.type = notification.getType();
         this.source = notification.getSource();
         this.game = notification.getGame();
+        this.room = notification.getRoom();
         this.expiresAt = PushMessageRules.STANDARD.expiresAt(notification.getExpiresAt(), now);
         this.createdAt = now;
         this.dueAt = now;

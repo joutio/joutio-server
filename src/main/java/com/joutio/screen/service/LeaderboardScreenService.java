@@ -3,9 +3,9 @@ package com.joutio.screen.service;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.TopicProgress;
+import com.joutio.progression.aggregate.TopicMastery;
 import com.joutio.progression.service.LeaderboardService;
-import com.joutio.progression.service.TopicProgressService;
+import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.progression.valueobject.LeaderboardRow;
 import com.joutio.progression.valueobject.LeaderboardScope;
 import com.joutio.screen.view.LeaderboardRowItem;
@@ -44,7 +44,7 @@ public class LeaderboardScreenService {
     private final TopicService topics;
     private final PlayerService players;
     private final LeaderboardService leaderboards;
-    private final TopicProgressService progress;
+    private final TopicMasteryService masteries;
     private final PlayerCardService cards;
     private final Clock clock;
 
@@ -94,7 +94,7 @@ public class LeaderboardScreenService {
         if (rank.isEmpty() || card == null) {
             return null;
         }
-        TopicProgress mine = progress.of(me, topic).orElseThrow();
+        TopicMastery mine = masteries.of(me, topic).orElseThrow();
         int xp = month == null ? mine.getXp() : mine.xpIn(month.atDay(1));
         return new LeaderboardRowItem(rank.getAsInt(), card, xp);
     }

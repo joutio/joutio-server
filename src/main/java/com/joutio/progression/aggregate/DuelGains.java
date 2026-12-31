@@ -4,8 +4,8 @@ import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.event.DuelRewardEvent.DuelRecorded;
-import com.joutio.progression.identifier.DuelRewardIdentifier;
+import com.joutio.progression.event.DuelGainsEvent.DuelRecorded;
+import com.joutio.progression.identifier.DuelGainsIdentifier;
 import com.joutio.progression.valueobject.BadgeRung;
 import com.joutio.progression.valueobject.DuelFact;
 import com.joutio.topic.valueobject.TitleTier;
@@ -24,9 +24,9 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 
 /** Ce qu'un duel entre humains a rapporté à un joueur. Écrit une fois, jamais modifié : c'est aussi la preuve que le duel est compté. */
 @Getter
-public class DuelReward extends AbstractAggregateRoot<DuelReward> implements AggregateRoot<DuelReward, DuelRewardIdentifier> {
+public class DuelGains extends AbstractAggregateRoot<DuelGains> implements AggregateRoot<DuelGains, DuelGainsIdentifier> {
 
-    private final DuelRewardIdentifier id;
+    private final DuelGainsIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
     private final Association<Game, GameIdentifier> game;
     private final Association<Player, PlayerIdentifier> opponent;
@@ -40,9 +40,9 @@ public class DuelReward extends AbstractAggregateRoot<DuelReward> implements Agg
     private final @ElementCollection Set<BadgeRung> badges;
     private final @ElementCollection @Enumerated(EnumType.STRING) @Column(name = "tier") Set<TitleTier> tiers;
 
-    public DuelReward(PlayerIdentifier player, DuelFact duel, int rating, int ratingChange, boolean rated, @Nullable Integer streakDay,
+    public DuelGains(PlayerIdentifier player, DuelFact duel, int rating, int ratingChange, boolean rated, @Nullable Integer streakDay,
                       Set<BadgeRung> badges, Set<TitleTier> tiers) {
-        this.id = new DuelRewardIdentifier(UUID.randomUUID());
+        this.id = new DuelGainsIdentifier(UUID.randomUUID());
         this.player = Association.forId(player);
         this.game = Association.forId(duel.game());
         this.opponent = Association.forId(duel.opponent());

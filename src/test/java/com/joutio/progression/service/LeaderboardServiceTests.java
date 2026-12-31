@@ -11,8 +11,8 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.player.valueobject.Country;
-import com.joutio.progression.aggregate.TopicProgress;
-import com.joutio.progression.repository.TopicProgresses;
+import com.joutio.progression.aggregate.TopicMastery;
+import com.joutio.progression.repository.TopicMasteries;
 import com.joutio.progression.valueobject.LeaderboardRow;
 import com.joutio.progression.valueobject.LeaderboardScope;
 import com.joutio.topic.identifier.TopicIdentifier;
@@ -46,7 +46,7 @@ class LeaderboardServiceTests {
     static final Instant IN_DECEMBER = Instant.parse("2026-12-10T12:00:00Z");
 
     @Autowired LeaderboardService leaderboards;
-    @Autowired TopicProgresses progresses;
+    @Autowired TopicMasteries progresses;
     @Autowired AccountService accounts;
     @Autowired PlayerService players;
     @Autowired FollowService follows;
@@ -74,8 +74,8 @@ class LeaderboardServiceTests {
 
     void score(PlayerIdentifier player, int xp, Instant at) {
         transactions.executeWithoutResult(status -> {
-            TopicProgress progress = progresses.findByPlayerAndTopic(Association.forId(player), Association.forId(topic))
-                    .orElseGet(() -> new TopicProgress(player, topic));
+            TopicMastery progress = progresses.findByPlayerAndTopic(Association.forId(player), Association.forId(topic))
+                    .orElseGet(() -> new TopicMastery(player, topic));
             progress.gain(xp, at);
             progresses.save(progress);
         });

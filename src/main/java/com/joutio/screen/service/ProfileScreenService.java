@@ -9,11 +9,14 @@ import com.joutio.player.problem.PlayerProblem.ProfileNotFound;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.aggregate.PlayerProgress;
-import com.joutio.progression.aggregate.TopicProgress;
+import com.joutio.progression.aggregate.PlayerRating;
+import com.joutio.progression.aggregate.PlayerStatistics;
+import com.joutio.progression.aggregate.TopicMastery;
+import com.joutio.progression.service.EarnedBadgeService;
 import com.joutio.progression.service.LockerService;
-import com.joutio.progression.service.PlayerProgressService;
-import com.joutio.progression.service.TopicProgressService;
+import com.joutio.progression.service.PlayerRatingService;
+import com.joutio.progression.service.PlayerStatisticsService;
+import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.progression.valueobject.BadgeStanding;
 import com.joutio.progression.valueobject.UnlockedTitle;
 import com.joutio.progression.valueobject.WornTitle;
@@ -49,8 +52,10 @@ public class ProfileScreenService {
     private final PlayerService players;
     private final FollowService follows;
     private final PlayerCardService cards;
-    private final PlayerProgressService progress;
-    private final TopicProgressService topicProgress;
+    private final PlayerRatingService ratings;
+    private final PlayerStatisticsService statistics;
+    private final EarnedBadgeService earnedBadges;
+    private final TopicMasteryService masteries;
     private final LockerService lockers;
     private final GameService games;
     private final TopicItemService topics;
@@ -59,10 +64,11 @@ public class ProfileScreenService {
     public ProfileScreen profile(PlayerIdentifier me) {
         Optional<Player> player = players.find(me);
         Language language = player.map(Player::getLanguage).orElse(Language.FR);
-        PlayerProgress duels = progress.of(me);
+        PlayerRating rating = ratings.of(me);
+        PlayerStatistics duels = statistics.of(me);
         WornTitle worn = lockers.find(me).flatMap(Locker::title).orElse(null);
-        List<TopicProgress> mostPlayed = topicProgress.played(me, PageRequest.of(0, DONUT, MOST_PLAYED)).getContent();
-        List<UnlockedTitle> titles = topicProgress.titles(me, null, Sort.Direction.DESC, 0, RECENT_TITLES).getContent();
+        List<TopicMastery> mostPlayed = masteries.played(me, PageRequest.of(0, DONUT, MOST_PLAYED)).getContent();
+        List<UnlockedTitle> titles = masteries.titles(me, null, Sort.Direction.DESC, 0, RECENT_TITLES).getContent();
         TopicItemService.NamedTopics named = topics.named(Stream.of(
                 mostPlayed.stream().map(it -> it.getTopic().getId()),
                 titles.stream().map(it -> it.topic().getId()),
@@ -74,16 +80,16 @@ public class ProfileScreenService {
                 cards.of(List.of(me)).get(me),
                 player.map(Player::getBanner).map(banner -> banner.bannerUrl()).orElse(null),
                 named.equipped(worn),
-                duels.getRatedGames() > 0 ? duels.getRating() : null,
-                duels.getPeakRating(),
+                rating.getRatedGames() > 0 ? rating.getRating() : null,
+                rating.getPeakRating(),
                 player.map(Player::getCountry).map(country -> country.country()).orElse(null),
                 player.map(Player::getBio).map(bio -> bio.bio()).orElse(null),
                 played,
                 Math.toIntExact(follows.followers(me)),
                 Math.toIntExact(follows.following(me)),
-                new ProfileScreen.Statistics(progress.dayStreak(me), duels.getWins(), duels.getDraws(), duels.getLosses(),
+                new ProfileScreen.Statistics(statistics.dayStreak(me), duels.getWins(), duels.getDraws(), duels.getLosses(),
                         donut(mostPlayed, played, named.items())),
-                badges(progress.badges(me)),
+                badges(earnedBadges.standings(me)),
                 titles.stream().map(named::title).toList(),
                 matches.of(me, recent, language));
     }
@@ -100,13 +106,13 @@ public class ProfileScreenService {
 
     public SearchResponse<PlayedTopicItem> playedTopics(PlayerIdentifier me, int page, int size) {
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
-        Page<TopicProgress> played = topicProgress.played(me, PageRequest.of(page, size, MOST_PLAYED));
+        Page<TopicMastery> played = masteries.played(me, PageRequest.of(page, size, MOST_PLAYED));
         Map<TopicIdentifier, TopicItem> named = topics.byId(played.stream().map(it -> it.getTopic().getId()).toList(), language);
         return SearchResponse.of(played, it -> new PlayedTopicItem(named.get(it.getTopic().getId()), it.getTopic().getId(),
                 it.getGames(), it.getXp(), TitleTier.of(it.getXp())));
     }
 
-    private static TopicsDonut donut(List<TopicProgress> mostPlayed, int played, Map<TopicIdentifier, TopicItem> named) {
+    private static TopicsDonut donut(List<TopicMastery> mostPlayed, int played, Map<TopicIdentifier, TopicItem> named) {
         List<TopicsDonut.Segment> segments = mostPlayed.stream()
                 .map(it -> new TopicsDonut.Segment(named.get(it.getTopic().getId()), it.getTopic().getId(), it.getGames()))
                 .toList();

@@ -1,8 +1,8 @@
 package com.joutio.screen.service;
 
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.aggregate.PlayerProgress;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.service.DuelGainsService;
+import com.joutio.progression.service.PlayerStatisticsService;
 import com.joutio.progression.valueobject.ActivityWindow;
 import com.joutio.screen.view.ActivityDay;
 import com.joutio.screen.view.StreakScreen;
@@ -18,17 +18,17 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class StreakScreenService {
 
-    private final PlayerProgressService progress;
+    private final PlayerStatisticsService statistics;
+    private final DuelGainsService gains;
 
     public StreakScreen of(PlayerIdentifier me, @Nullable LocalDate from, @Nullable LocalDate to) {
-        ActivityWindow window = progress.window(from, to);
-        PlayerProgress played = progress.of(me);
+        ActivityWindow window = gains.window(from, to);
         return new StreakScreen(
-                progress.dayStreak(me),
-                played.getBestDayStreak(),
-                progress.activeDays(me),
+                statistics.dayStreak(me),
+                statistics.of(me).getBestDayStreak(),
+                gains.activeDays(me),
                 window.from(),
                 window.to(),
-                progress.playedDays(me, window).stream().map(it -> new ActivityDay(it.day(), Math.toIntExact(it.games()))).toList());
+                gains.playedDays(me, window).stream().map(it -> new ActivityDay(it.day(), Math.toIntExact(it.games()))).toList());
     }
 }

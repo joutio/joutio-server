@@ -216,7 +216,7 @@ class MatchmakingTests {
     }
 
     void rate(PlayerIdentifier player, int rating) {
-        jdbc.sql("insert into player_progress (id, player, rating, peak_rating, rated_games, wins, draws, losses, win_streak, best_win_streak, best_score, perfect_duels, fast_answers, illustrated_answers, day_streak, best_day_streak, version) values (?, ?, ?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)")
+        jdbc.sql("insert into player_rating (id, player, rating, peak_rating, rated_games, version) values (?, ?, ?, ?, 0, 0)")
                 .params(UUID.randomUUID(), player.id(), rating, rating).update();
     }
 

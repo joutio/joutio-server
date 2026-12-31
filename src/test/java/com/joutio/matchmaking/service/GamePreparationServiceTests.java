@@ -13,9 +13,9 @@ import com.joutio.matchmaking.valueobject.RoomOrigin;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.TopicProgress;
-import com.joutio.progression.service.PlayerProgressService;
-import com.joutio.progression.service.TopicProgressService;
+import com.joutio.progression.aggregate.TopicMastery;
+import com.joutio.progression.service.PlayerRatingService;
+import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.service.QuestionService;
@@ -31,9 +31,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 class GamePreparationServiceTests {
 
     final PlayerService players = mock(PlayerService.class);
-    final TopicProgressService topicProgress = mock(TopicProgressService.class);
+    final TopicMasteryService masteries = mock(TopicMasteryService.class);
     final QuestionService questions = mock(QuestionService.class);
-    final GamePreparationService preparation = new GamePreparationService(players, mock(PlayerProgressService.class), topicProgress, questions, mock(TopicService.class), mock(GameService.class));
+    final GamePreparationService preparation = new GamePreparationService(players, mock(PlayerRatingService.class), masteries, questions, mock(TopicService.class), mock(GameService.class));
 
     /** Une XP vide : ce joueur n'a jamais joué le sujet. */
     @ParameterizedTest
@@ -51,10 +51,10 @@ class GamePreparationServiceTests {
         Player player = mock(Player.class);
         when(player.getLanguage()).thenReturn(language);
         when(players.find(id)).thenReturn(Optional.of(player));
-        TopicProgress progress = mock(TopicProgress.class);
+        TopicMastery mastery = mock(TopicMastery.class);
         if (xp != null) {
-            when(progress.getXp()).thenReturn(xp);
-            when(topicProgress.of(id, topic)).thenReturn(Optional.of(progress));
+            when(mastery.getXp()).thenReturn(xp);
+            when(masteries.of(id, topic)).thenReturn(Optional.of(mastery));
         }
         return id;
     }

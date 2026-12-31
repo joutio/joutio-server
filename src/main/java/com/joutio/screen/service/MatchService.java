@@ -3,8 +3,8 @@ package com.joutio.screen.service;
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.aggregate.DuelReward;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.aggregate.DuelGains;
+import com.joutio.progression.service.DuelGainsService;
 import com.joutio.screen.view.MatchItem;
 import com.joutio.screen.view.PlayerCard;
 import com.joutio.screen.view.TopicItem;
@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 public class MatchService {
 
     private final PlayerCardService cards;
-    private final PlayerProgressService progress;
+    private final DuelGainsService gains;
 
     public List<MatchItem> of(PlayerIdentifier me, List<Game> games, Language language) {
         Map<PlayerIdentifier, PlayerCard> opponents = cards.of(games.stream()
@@ -30,17 +30,17 @@ public class MatchService {
                 .map(game -> opponent(game, me))
                 .distinct()
                 .toList());
-        Map<GameIdentifier, DuelReward> rewards = progress.rewards(me, games.stream().map(Game::getId).toList());
+        Map<GameIdentifier, DuelGains> earned = gains.of(me, games.stream().map(Game::getId).toList());
         return games.stream()
-                .map(game -> item(game, me, opponents, rewards.get(game.getId()), language))
+                .map(game -> item(game, me, opponents, earned.get(game.getId()), language))
                 .toList();
     }
 
     private static MatchItem item(Game game, PlayerIdentifier me, Map<PlayerIdentifier, PlayerCard> opponents,
-                                  DuelReward reward, Language language) {
+                                  DuelGains gains, Language language) {
         boolean bot = game.getBot() != null;
-        Integer xp = reward == null ? null : reward.getXp();
-        Integer ratingChange = reward == null || !reward.isRated() ? null : reward.getRatingChange();
+        Integer xp = gains == null ? null : gains.getXp();
+        Integer ratingChange = gains == null || !gains.isRated() ? null : gains.getRatingChange();
         return new MatchItem(
                 game.getId(),
                 TopicItem.of(game.playedTopic(), language),

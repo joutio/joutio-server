@@ -5,7 +5,7 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
 import com.joutio.progression.aggregate.Locker;
 import com.joutio.progression.service.LockerService;
-import com.joutio.progression.service.TopicProgressService;
+import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.progression.valueobject.UnlockedTitle;
 import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.*;
@@ -31,7 +31,7 @@ public class TitlesScreenService {
 
     private final PlayerService players;
     private final LockerService lockers;
-    private final TopicProgressService progress;
+    private final TopicMasteryService masteries;
     private final TopicItemService topics;
 
     public TitlesScreen of(PlayerIdentifier me, String text, @Nullable TitleTier tier, TitleSort sort, int page, int size) {
@@ -42,10 +42,10 @@ public class TitlesScreenService {
         Page<UnlockedTitle> unlocked;
         TopicItemService.NamedTopics named;
         if (words.isEmpty()) {
-            unlocked = progress.titles(me, tier, direction, page, size);
+            unlocked = masteries.titles(me, tier, direction, page, size);
             named = topics.of(unlocked.getContent(), worn, language);
         } else {
-            List<UnlockedTitle> all = progress.titles(me, tier, direction);
+            List<UnlockedTitle> all = masteries.titles(me, tier, direction);
             named = topics.of(all, worn, language);
             unlocked = page(all.stream().filter(title -> named.mentions(title, words)).toList(), PageRequest.of(page, size));
         }

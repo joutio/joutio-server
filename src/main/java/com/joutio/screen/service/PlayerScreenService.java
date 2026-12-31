@@ -11,9 +11,9 @@ import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.presence.service.VisitService;
 import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.aggregate.PlayerProgress;
+import com.joutio.progression.aggregate.PlayerRating;
 import com.joutio.progression.service.LockerService;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.*;
 import com.joutio.shared.valueobject.Language;
@@ -38,7 +38,7 @@ public class PlayerScreenService {
     private final BlockService blocks;
     private final VisitService visits;
     private final PlayerRowService rows;
-    private final PlayerProgressService progress;
+    private final PlayerRatingService ratings;
     private final LockerService lockers;
     private final GameService games;
     private final TopicItemService topics;
@@ -47,7 +47,7 @@ public class PlayerScreenService {
     public PlayerScreen of(PlayerIdentifier me, PlayerIdentifier id) {
         Player player = players.find(id).orElseThrow(ProfileNotFound::new);
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
-        PlayerProgress duels = progress.of(id);
+        PlayerRating rating = ratings.of(id);
         WornTitle worn = lockers.find(id).flatMap(Locker::title).orElse(null);
         TopicItemService.NamedTopics named = topics.of(List.of(), worn, language);
         List<Game> recent = games.history(me,
@@ -57,7 +57,7 @@ public class PlayerScreenService {
                 cards.of(List.of(id)).get(id),
                 player.getBanner() == null ? null : player.getBanner().bannerUrl(),
                 named.equipped(worn),
-                duels.getRatedGames() > 0 ? duels.getRating() : null,
+                rating.getRatedGames() > 0 ? rating.getRating() : null,
                 player.getCountry() == null ? null : player.getCountry().country(),
                 player.getBio() == null ? null : player.getBio().bio(),
                 rows.presence(id),

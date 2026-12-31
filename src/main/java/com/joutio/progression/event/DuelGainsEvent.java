@@ -2,11 +2,11 @@ package com.joutio.progression.event;
 
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.identifier.DuelRewardIdentifier;
+import com.joutio.progression.identifier.DuelGainsIdentifier;
 import org.jmolecules.event.types.DomainEvent;
 
-public sealed interface DuelRewardEvent extends DomainEvent {
+public sealed interface DuelGainsEvent extends DomainEvent {
 
     /** Tout ce que le duel rapporte à ce joueur est compté. */
-    record DuelRecorded(DuelRewardIdentifier reward, PlayerIdentifier player, GameIdentifier game) implements DuelRewardEvent {}
+    record DuelRecorded(DuelGainsIdentifier gains, PlayerIdentifier player, GameIdentifier game) implements DuelGainsEvent {}
 }

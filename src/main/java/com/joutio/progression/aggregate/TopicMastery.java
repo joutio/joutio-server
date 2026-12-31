@@ -3,7 +3,7 @@ package com.joutio.progression.aggregate;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.entity.TopicMonth;
-import com.joutio.progression.identifier.TopicProgressIdentifier;
+import com.joutio.progression.identifier.TopicMasteryIdentifier;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.TitleTier;
@@ -32,19 +32,19 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 
 /** L'XP d'un joueur sur un sujet, en tout et par mois (UTC), et les paliers qu'elle lui a ouverts. */
 @Getter
-public class TopicProgress extends AbstractAggregateRoot<TopicProgress> implements AggregateRoot<TopicProgress, TopicProgressIdentifier> {
+public class TopicMastery extends AbstractAggregateRoot<TopicMastery> implements AggregateRoot<TopicMastery, TopicMasteryIdentifier> {
 
-    private final TopicProgressIdentifier id;
+    private final TopicMasteryIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
     private final Association<Topic, TopicIdentifier> topic;
     private int xp;
     private int games;
-    private final @JoinColumn(name = "topic_progress_id", nullable = false) @OrderBy("month") List<TopicMonth> months = new ArrayList<>();
+    private final @JoinColumn(name = "topic_mastery_id", nullable = false) @OrderBy("month") List<TopicMonth> months = new ArrayList<>();
     private final @ElementCollection @MapKeyEnumerated(EnumType.STRING) @MapKeyColumn(name = "tier") @Column(name = "unlocked_at") Map<TitleTier, Instant> titles = new EnumMap<>(TitleTier.class);
     private @Version Long version;
 
-    public TopicProgress(PlayerIdentifier player, TopicIdentifier topic) {
-        this.id = new TopicProgressIdentifier(UUID.randomUUID());
+    public TopicMastery(PlayerIdentifier player, TopicIdentifier topic) {
+        this.id = new TopicMasteryIdentifier(UUID.randomUUID());
         this.player = Association.forId(player);
         this.topic = Association.forId(topic);
     }

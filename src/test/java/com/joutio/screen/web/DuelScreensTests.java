@@ -281,9 +281,9 @@ class DuelScreensTests {
     void theFaceOffShowsTheWornTitlesAsTheTopicWroteThem() throws Exception {
         jdbc.sql("insert into topic_titles (topic_id, language, tier, title) values (?, 'FR', 'FER', 'Apprenti')").param(topic.id()).update();
         UUID progress = UUID.randomUUID();
-        jdbc.sql("insert into topic_progress (id, player, topic, xp, games, version) values (?, ?, ?, 10, 1, 0)")
+        jdbc.sql("insert into topic_mastery (id, player, topic, xp, games, version) values (?, ?, ?, 10, 1, 0)")
                 .params(progress, bob.id(), topic.id()).update();
-        jdbc.sql("insert into topic_progress_titles (topic_progress_id, tier, unlocked_at) values (?, 'FER', now())").param(progress).update();
+        jdbc.sql("insert into topic_mastery_titles (topic_mastery_id, tier, unlocked_at) values (?, 'FER', now())").param(progress).update();
         lockers.wearTitle(bob, new WornTitle(topic, TitleTier.FER));
         GameIdentifier game = duel();
 

@@ -96,9 +96,9 @@ abstract class ScreenTestSupport {
 
     void topicXp(PlayerIdentifier player, TopicIdentifier topic, int xp) {
         UUID progress = UUID.randomUUID();
-        jdbc.sql("insert into topic_progress (id, player, topic, xp, games, version) values (?, ?, ?, ?, 1, 0)")
+        jdbc.sql("insert into topic_mastery (id, player, topic, xp, games, version) values (?, ?, ?, ?, 1, 0)")
                 .params(progress, player.id(), topic.id(), xp).update();
-        jdbc.sql("insert into topic_month (id, topic_progress_id, player, topic, month, xp) values (?, ?, ?, ?, ?, ?)")
+        jdbc.sql("insert into topic_month (id, topic_mastery_id, player, topic, month, xp) values (?, ?, ?, ?, ?, ?)")
                 .params(UUID.randomUUID(), progress, player.id(), topic.id(), LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1), xp).update();
     }
 

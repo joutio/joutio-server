@@ -7,8 +7,8 @@ import com.joutio.game.valueobject.PlayedTopic;
 import com.joutio.matchmaking.aggregate.Room;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.service.PlayerProgressService;
-import com.joutio.progression.service.TopicProgressService;
+import com.joutio.progression.service.PlayerRatingService;
+import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Question;
 import com.joutio.topic.aggregate.Topic;
@@ -31,8 +31,8 @@ import org.jmolecules.ddd.annotation.Service;
 class GamePreparationService {
 
     private final PlayerService players;
-    private final PlayerProgressService progress;
-    private final TopicProgressService topicProgress;
+    private final PlayerRatingService ratings;
+    private final TopicMasteryService masteries;
     private final QuestionService questions;
     private final TopicService topics;
     private final GameService games;
@@ -48,7 +48,7 @@ class GamePreparationService {
         PlayerIdentifier first = room.getInitiator().getId();
         PlayerIdentifier second = room.getSecond().getId();
         PlayedTopic played = PlayedTopic.of(topics.find(topic).orElseThrow());
-        return Optional.of(games.create(played, new Opponents(first, second, progress.of(first).getRating(), progress.of(second).getRating(), room.getBot()), drawn));
+        return Optional.of(games.create(played, new Opponents(first, second, ratings.of(first).getRating(), ratings.of(second).getRating(), room.getBot()), drawn));
     }
 
     boolean playable(TopicIdentifier topic, Collection<PlayerIdentifier> humans) {
@@ -61,7 +61,7 @@ class GamePreparationService {
 
     /** D'après l'XP moyenne sur le sujet de ceux qui y ont déjà joué. */
     private Difficulty target(Collection<PlayerIdentifier> humans, TopicIdentifier topic) {
-        OptionalDouble average = humans.stream().flatMap(it -> topicProgress.of(it, topic).stream()).mapToInt(it -> it.getXp()).average();
+        OptionalDouble average = humans.stream().flatMap(it -> masteries.of(it, topic).stream()).mapToInt(it -> it.getXp()).average();
         if (average.isEmpty()) {
             return Difficulty.MEDIUM;
         }

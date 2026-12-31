@@ -4,7 +4,7 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.repository.TopicProgresses;
+import com.joutio.progression.repository.TopicMasteries;
 import com.joutio.progression.valueobject.LeaderboardRow;
 import com.joutio.progression.valueobject.LeaderboardScope;
 import com.joutio.topic.aggregate.Topic;
@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class LeaderboardService {
 
-    private final TopicProgresses topics;
+    private final TopicMasteries topics;
     private final FollowService follows;
     private final PlayerService players;
 
@@ -51,7 +51,7 @@ public class LeaderboardService {
         Association<Topic, TopicIdentifier> ranked = Association.forId(topic);
         Association<Player, PlayerIdentifier> player = Association.forId(reader);
         int xp = topics.findByPlayerAndTopic(player, ranked)
-                .map(progress -> month == null ? progress.getXp() : progress.xpIn(month.atDay(1)))
+                .map(mastery -> month == null ? mastery.getXp() : mastery.xpIn(month.atDay(1)))
                 .orElse(0);
         if (xp == 0) {
             return OptionalInt.empty();

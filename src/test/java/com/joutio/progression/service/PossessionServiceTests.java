@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.joutio.TestcontainersConfiguration;
+import com.joutio.game.event.GameEvent.GameEnded;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.game.valueobject.DuelTally;
 import com.joutio.identity.identifier.AccountIdentifier;
@@ -12,24 +13,19 @@ import com.joutio.identity.service.AccountService;
 import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.PremiumSource;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.aggregate.PlayerProgress;
-import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
+import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
 import com.joutio.progression.event.PossessionEvent.ArticleAcquired;
-import com.joutio.progression.identifier.PlayerProgressIdentifier;
-import com.joutio.progression.repository.PlayerProgresses;
+import com.joutio.progression.identifier.EarnedBadgeIdentifier;
 import com.joutio.progression.valueobject.Article;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.AvatarStyle;
 import com.joutio.progression.valueobject.Badge;
 import com.joutio.progression.valueobject.BadgeRung;
 import com.joutio.progression.valueobject.BadgeTier;
-import com.joutio.progression.valueobject.DuelFact;
-import com.joutio.progression.valueobject.DuelOutcome;
-import com.joutio.progression.valueobject.TopicTally;
 import com.joutio.shared.problem.Problem;
 import com.joutio.topic.identifier.TopicIdentifier;
 import java.time.Instant;
-import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -55,7 +51,6 @@ class PossessionServiceTests {
     @Autowired PossessionService possessions;
     @Autowired LockerService lockers;
     @Autowired AccountService accounts;
-    @Autowired PlayerProgresses progresses;
     @Autowired ApplicationEventPublisher publisher;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcClient jdbc;
@@ -71,18 +66,20 @@ class PossessionServiceTests {
     }
 
     void earn(BadgeRung rung) {
-        transactions.executeWithoutResult(status -> publisher.publishEvent(new BadgeEarned(new PlayerProgressIdentifier(UUID.randomUUID()), ada, rung)));
+        transactions.executeWithoutResult(status -> publisher.publishEvent(new BadgeEarned(new EarnedBadgeIdentifier(UUID.randomUUID()), ada, rung)));
     }
 
     @Test
     void sevenDaysInARowGiveTheArticleWithTheBadge(PublishedEvents events) {
-        PlayerProgress progress = new PlayerProgress(ada);
+        TopicIdentifier topic = new TopicIdentifier(UUID.randomUUID());
         for (int day = 1; day <= 7; day++) {
             assertThat(possessions.articles(ada)).isEmpty();
-            progress.played(new DuelFact(new GameIdentifier(UUID.randomUUID()), new TopicIdentifier(UUID.randomUUID()), new PlayerIdentifier(UUID.randomUUID()),
-                    DuelOutcome.LOSS, new DuelTally(0, 0, 0, 0), LocalDate.of(2026, 12, day), Instant.parse("2026-12-01T12:00:00Z")), false, 0, new TopicTally(0, 0));
+            PlayerIdentifier bob = new PlayerIdentifier(UUID.randomUUID());
+            GameEnded duel = new GameEnded(new GameIdentifier(UUID.randomUUID()), topic, List.of(ada, bob), null, bob,
+                    new DuelTally(0, 0, 0, 0), new DuelTally(20, 1, 0, 0), List.of(), Instant.parse("2026-12-0" + day + "T12:00:00Z"));
+            transactions.executeWithoutResult(status -> publisher.publishEvent(duel));
+            await().until(() -> jdbc.sql("select count(*) from event_publication where completion_date is null").query(Integer.class).single() == 0);
         }
-        progresses.save(progress);
         assertThat(possessions.articles(ada)).containsExactly(Article.MICAH_AVATAR);
         assertThat(events.ofType(ArticleAcquired.class).matching(it -> it.player().equals(ada))).hasSize(1);
     }

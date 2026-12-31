@@ -89,19 +89,18 @@ class AvatarScreensTests {
 
     /** Sept jours d'affilée jusqu'à aujourd'hui : le badge d'assiduité bronze et son article. */
     void assiduous(PlayerIdentifier player) {
-        UUID progress = UUID.randomUUID();
-        jdbc.sql("insert into player_progress (id, player, rating, peak_rating, rated_games, wins, draws, losses, win_streak, best_win_streak, best_score, perfect_duels, fast_answers, illustrated_answers, day_streak, best_day_streak, last_active_day, version) values (?, ?, 200, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9, ?, 0)")
-                .params(progress, player.id(), LocalDate.now(ZoneId.of("Europe/Paris"))).update();
-        jdbc.sql("insert into player_progress_badges (player_progress_id, badge, tier, earned_at) values (?, 'ASSIDUITY', 'BRONZE', now())").param(progress).update();
+        jdbc.sql("insert into player_statistics (id, player, wins, draws, losses, win_streak, best_win_streak, best_score, perfect_duels, fast_answers, illustrated_answers, day_streak, best_day_streak, last_active_day, version) values (?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9, ?, 0)")
+                .params(UUID.randomUUID(), player.id(), LocalDate.now(ZoneId.of("Europe/Paris"))).update();
+        jdbc.sql("insert into earned_badge (id, player, badge, tier, earned_at) values (?, ?, 'ASSIDUITY', 'BRONZE', now())").params(UUID.randomUUID(), player.id()).update();
         UUID possession = UUID.randomUUID();
         jdbc.sql("insert into possession (id, player, article, version) values (?, ?, 'MICAH_AVATAR', 0)").params(possession, player.id()).update();
         jdbc.sql("insert into possession_origins (possession_id, origin, acquired_at) values (?, 'BADGE', now())").param(possession).update();
     }
 
     void reached(PlayerIdentifier player, String tier) {
-        UUID progress = UUID.randomUUID();
-        jdbc.sql("insert into topic_progress (id, player, topic, xp, games, version) values (?, ?, ?, 600, 1, 0)").params(progress, player.id(), topic.id()).update();
-        jdbc.sql("insert into topic_progress_titles (topic_progress_id, tier, unlocked_at) values (?, ?, now())").params(progress, tier).update();
+        UUID mastery = UUID.randomUUID();
+        jdbc.sql("insert into topic_mastery (id, player, topic, xp, games, version) values (?, ?, ?, 600, 1, 0)").params(mastery, player.id(), topic.id()).update();
+        jdbc.sql("insert into topic_mastery_titles (topic_mastery_id, tier, unlocked_at) values (?, ?, now())").params(mastery, tier).update();
     }
 
     @Test

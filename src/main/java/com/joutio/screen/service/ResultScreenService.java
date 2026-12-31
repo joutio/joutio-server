@@ -8,9 +8,11 @@ import com.joutio.game.service.GameService;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.DuelReward;
-import com.joutio.progression.service.PlayerProgressService;
-import com.joutio.progression.service.TopicProgressService;
+import com.joutio.progression.aggregate.DuelGains;
+import com.joutio.progression.service.DuelGainsService;
+import com.joutio.progression.service.PlayerRatingService;
+import com.joutio.progression.service.PlayerStatisticsService;
+import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.screen.view.ResultScreen;
 import com.joutio.shared.valueobject.Language;
 import java.util.Map;
@@ -30,8 +32,10 @@ public class ResultScreenService {
     private final GameService games;
     private final GameResultService results;
     private final PlayerService players;
-    private final PlayerProgressService progress;
-    private final TopicProgressService topicProgress;
+    private final DuelGainsService gains;
+    private final PlayerRatingService ratings;
+    private final PlayerStatisticsService statistics;
+    private final TopicMasteryService masteries;
     private final DuelPlayerService duelPlayers;
 
     public ResultScreen of(PlayerIdentifier me, GameIdentifier id) {
@@ -44,13 +48,13 @@ public class ResultScreenService {
 
     /** Rien avant le comptage, ni jamais pour un entraînement. */
     private ResultScreen.@Nullable Counted counted(PlayerIdentifier me, PlayerIdentifier opponent, Game game) {
-        Map<PlayerIdentifier, DuelReward> rewards = progress.rewards(game.getId()).stream()
+        Map<PlayerIdentifier, DuelGains> earned = gains.of(game.getId()).stream()
                 .collect(Collectors.toMap(it -> it.getPlayer().getId(), Function.identity()));
-        if (!rewards.containsKey(me)) {
+        if (!earned.containsKey(me)) {
             return null;
         }
-        return new ResultScreen.Counted(rewards.get(me), rewards.get(opponent), progress.of(me),
-                topicProgress.of(me, game.getTopic().getId()).orElseThrow(),
-                new ResultScreen.Streaks(progress.dayStreak(me), progress.dayStreak(opponent)));
+        return new ResultScreen.Counted(earned.get(me), earned.get(opponent), ratings.of(me),
+                masteries.of(me, game.getTopic().getId()).orElseThrow(),
+                new ResultScreen.Streaks(statistics.dayStreak(me), statistics.dayStreak(opponent)));
     }
 }

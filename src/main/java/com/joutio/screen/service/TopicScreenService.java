@@ -7,9 +7,9 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
 import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.aggregate.TopicProgress;
+import com.joutio.progression.aggregate.TopicMastery;
 import com.joutio.progression.service.LockerService;
-import com.joutio.progression.service.TopicProgressService;
+import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.progression.valueobject.LeaderboardScope;
 import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.LeaderboardRowItem;
@@ -49,7 +49,7 @@ public class TopicScreenService {
     private final TopicFollowService follows;
     private final QuestionService questions;
     private final PlayerService players;
-    private final TopicProgressService progress;
+    private final TopicMasteryService masteries;
     private final LockerService lockers;
     private final GameService games;
     private final LeaderboardScreenService leaderboards;
@@ -59,7 +59,7 @@ public class TopicScreenService {
         Topic topic = topics.find(id).filter(Topic::published)
                 .orElseThrow(TopicNotFound::new);
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
-        TopicProgress mine = progress.of(me, id).orElse(null);
+        TopicMastery mine = masteries.of(me, id).orElse(null);
         List<Game> recent = games.history(me, new GameHistoryFilter(id, null, null, null),
                 PageRequest.of(0, RECENT_GAMES, Sort.by(Sort.Direction.DESC, "createdAt"))).getContent();
         List<LeaderboardRowItem> top = leaderboards.rows(id, null, LeaderboardScope.WORLD, me, PageRequest.of(0, TOP)).content();
@@ -86,7 +86,7 @@ public class TopicScreenService {
                 titles(topic, mine, me, language));
     }
 
-    private List<TopicTitleItem> titles(Topic topic, TopicProgress mine, PlayerIdentifier me, Language language) {
+    private List<TopicTitleItem> titles(Topic topic, TopicMastery mine, PlayerIdentifier me, Language language) {
         Map<TitleTier, Instant> unlocked = mine == null ? Map.of() : mine.getTitles();
         WornTitle worn = lockers.find(me).flatMap(Locker::title).orElse(null);
         return Arrays.stream(TitleTier.values())

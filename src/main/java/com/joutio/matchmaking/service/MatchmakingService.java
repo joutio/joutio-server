@@ -14,7 +14,7 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
@@ -56,14 +56,14 @@ public class MatchmakingService {
     private final Matchmakings matchmakings;
     private final RoomService rooms;
     private final GamePreparationService preparation;
-    private final PlayerProgressService progress;
+    private final PlayerRatingService ratings;
     private final BlockService blocks;
     private final TopicService topics;
     private final Clock clock;
 
     public MatchmakingIdentifier create(PlayerIdentifier player, TopicIdentifier topic) {
         PlayedTopic played = PlayedTopic.of(published(topic));
-        return matchmakings.save(new Matchmaking(player, played, progress.of(player).getRating(), clock.instant())).getId();
+        return matchmakings.save(new Matchmaking(player, played, ratings.of(player).getRating(), clock.instant())).getId();
     }
 
     /** L'écran de la recherche est affiché : elle démarre et le joueur devient appariable. La rappeler ne change rien. */

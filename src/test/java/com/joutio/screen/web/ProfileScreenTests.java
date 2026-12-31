@@ -46,7 +46,7 @@ class ProfileScreenTests extends PlayersScreenTestSupport {
     void everyBadgeShowsItsCounterAndItsTiersFamilyByFamily() throws Exception {
         PlayerIdentifier ada = player();
         duels(ada, 200, 200, 0, 4, 0, 0, 0, 0);
-        jdbc.sql("insert into player_progress_badges (player_progress_id, badge, tier, earned_at) select id, 'DUELIST', 'FER', now() from player_progress where player = ?")
+        jdbc.sql("insert into earned_badge (id, player, badge, tier, earned_at) values (gen_random_uuid(), ?, 'DUELIST', 'FER', now())")
                 .param(ada.id()).update();
 
         JsonNode collection = screen(ada, "profile").path("badges");

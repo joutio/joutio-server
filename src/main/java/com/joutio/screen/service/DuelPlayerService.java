@@ -7,7 +7,7 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
 import com.joutio.progression.aggregate.Locker;
 import com.joutio.progression.service.LockerService;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.screen.view.DuelPlayerCard;
 import com.joutio.screen.view.PlayerAvatar;
 import com.joutio.screen.view.PlayerCard;
@@ -28,7 +28,7 @@ public class DuelPlayerService {
 
     private final PlayerService players;
     private final AccountService accounts;
-    private final PlayerProgressService progress;
+    private final PlayerRatingService ratings;
     private final LockerService lockers;
 
     public Map<PlayerIdentifier, DuelPlayerCard> cards(Collection<PlayerIdentifier> seated) {
@@ -45,7 +45,7 @@ public class DuelPlayerService {
         PlayerCard card = new PlayerCard(player.getId(), player.getPseudonym().pseudonym(), avatar, accounts.premium(account),
                 accounts.suspension(account).isPresent());
         return new DuelPlayerCard(card,
-                bot ? null : progress.of(player.getId()).getRating(),
+                bot ? null : ratings.of(player.getId()).getRating(),
                 bot || player.getCountry() == null ? null : player.getCountry().country());
     }
 }

@@ -12,11 +12,11 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-class TopicProgressTests {
+class TopicMasteryTests {
 
     static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
-    final TopicProgress progress = new TopicProgress(new PlayerIdentifier(UUID.randomUUID()), new TopicIdentifier(UUID.randomUUID()));
+    final TopicMastery progress = new TopicMastery(new PlayerIdentifier(UUID.randomUUID()), new TopicIdentifier(UUID.randomUUID()));
 
     @Test
     void theTitlesKeepTheirThresholds() {

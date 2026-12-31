@@ -2,7 +2,7 @@ package com.joutio.progression.entity;
 
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.aggregate.TopicProgress;
+import com.joutio.progression.aggregate.TopicMastery;
 import com.joutio.progression.identifier.TopicMonthIdentifier;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
@@ -17,7 +17,7 @@ import org.jmolecules.ddd.types.Entity;
  * jamais : le classement d'un mois se lit ainsi dans un seul index, sans parcourir les progressions.
  */
 @Getter
-public class TopicMonth implements Entity<TopicProgress, TopicMonthIdentifier> {
+public class TopicMonth implements Entity<TopicMastery, TopicMonthIdentifier> {
 
     private final TopicMonthIdentifier id;
     private final Association<Player, PlayerIdentifier> player;

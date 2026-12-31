@@ -11,7 +11,7 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.aggregate.TopicProgress;
+import com.joutio.progression.aggregate.TopicMastery;
 import com.joutio.progression.repository.Lockers;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.WornTitle;
@@ -34,7 +34,7 @@ public class LockerService {
 
     private final Lockers lockers;
     private final PossessionService possessions;
-    private final TopicProgressService topics;
+    private final TopicMasteryService topics;
     private final AccountService accounts;
 
     public void wearAvatar(PlayerIdentifier player, Avatar avatar) {
@@ -47,7 +47,7 @@ public class LockerService {
     }
 
     public void wearTitle(PlayerIdentifier player, WornTitle title) {
-        Set<TitleTier> reached = topics.of(player, title.topic()).map(TopicProgress::getTitles).orElseGet(java.util.Map::of).keySet();
+        Set<TitleTier> reached = topics.of(player, title.topic()).map(TopicMastery::getTitles).orElseGet(java.util.Map::of).keySet();
         lockers.save(locker(player).wearTitle(title, reached));
     }
 

@@ -3,8 +3,9 @@ package com.joutio.progression.aggregate;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
-import com.joutio.progression.identifier.PlayerProgressIdentifier;
+import com.joutio.progression.event.PlayerStatisticsEvent.ChallengePlayed;
+import com.joutio.progression.event.PlayerStatisticsEvent.FollowerGained;
+import com.joutio.progression.identifier.PlayerStatisticsIdentifier;
 import com.joutio.progression.valueobject.Badge;
 import com.joutio.progression.valueobject.BadgeMetric;
 import com.joutio.progression.valueobject.BadgeRung;
@@ -13,14 +14,10 @@ import com.joutio.progression.valueobject.BadgeType;
 import com.joutio.progression.valueobject.DuelFact;
 import com.joutio.progression.valueobject.DuelOutcome;
 import com.joutio.progression.valueobject.TopicTally;
-import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Version;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -30,20 +27,15 @@ import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
 
-/** Ce qu'un joueur a accumulé contre des humains : son Elo, son bilan, ses séries et ses badges. Un entraînement n'y compte pas. */
+/** Ce qu'un joueur a accumulé contre des humains : son bilan, ses séries et les compteurs de ses badges. Un entraînement n'y compte pas. */
 @Getter
-public class PlayerProgress extends AbstractAggregateRoot<PlayerProgress> implements AggregateRoot<PlayerProgress, PlayerProgressIdentifier> {
+public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> implements AggregateRoot<PlayerStatistics, PlayerStatisticsIdentifier> {
 
-    public static final int INITIAL_RATING = 200;
-    private static final int K = 20;
     private static final int LIGHTNING = 5;
     private static final int STREAK_MASTER = 10;
 
-    private final PlayerProgressIdentifier id;
+    private final PlayerStatisticsIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
-    private int rating = INITIAL_RATING;
-    private int peakRating = INITIAL_RATING;
-    private int ratedGames;
     private int wins;
     private int draws;
     private int losses;
@@ -59,27 +51,14 @@ public class PlayerProgress extends AbstractAggregateRoot<PlayerProgress> implem
     /** Se désabonner puis revenir ne compte qu'une fois. */
     private final @ElementCollection Set<PlayerIdentifier> followers = new HashSet<>();
     private final @ElementCollection Set<GameIdentifier> challenges = new HashSet<>();
-    private final @ElementCollection @Column(name = "earned_at") Map<BadgeRung, Instant> badges = new HashMap<>();
     private @Version Long version;
 
-    public PlayerProgress(PlayerIdentifier player) {
-        this.id = new PlayerProgressIdentifier(UUID.randomUUID());
+    public PlayerStatistics(PlayerIdentifier player) {
+        this.id = new PlayerStatisticsIdentifier(UUID.randomUUID());
         this.player = Association.forId(player);
     }
 
-    /** L'Elo que ce duel fait gagner ou perdre. Il ne descend jamais sous zéro. */
-    public int ratingChange(int opponentRating, DuelOutcome outcome) {
-        double expected = 1 / (1 + Math.pow(10, (opponentRating - rating) / 400.0));
-        return (int) Math.max(0, Math.round(rating + K * (outcome.getElo() - expected))) - rating;
-    }
-
-    /** Compte un duel et rend les paliers de badges qu'il fait gagner, dans l'ordre du catalogue. */
-    public Set<BadgeRung> played(DuelFact duel, boolean rated, int ratingChange, TopicTally topics) {
-        if (rated) {
-            rating += ratingChange;
-            peakRating = Math.max(peakRating, rating);
-            ratedGames++;
-        }
+    public PlayerStatistics played(DuelFact duel) {
         switch (duel.outcome()) {
             case WIN -> wins++;
             case DRAW -> draws++;
@@ -96,6 +75,53 @@ public class PlayerProgress extends AbstractAggregateRoot<PlayerProgress> implem
             bestDayStreak = Math.max(bestDayStreak, dayStreak);
             lastActiveDay = duel.day();
         }
+        return this;
+    }
+
+    public PlayerStatistics followedBy(PlayerIdentifier follower) {
+        if (followers.add(follower)) {
+            registerEvent(new FollowerGained(id, player.getId()));
+        }
+        return this;
+    }
+
+    public PlayerStatistics challenged(GameIdentifier game) {
+        if (challenges.add(game)) {
+            registerEvent(new ChallengePlayed(id, player.getId()));
+        }
+        return this;
+    }
+
+    public boolean opensDay(LocalDate day) {
+        return !day.equals(lastActiveDay);
+    }
+
+    /** La série encore vivante : elle tombe à zéro après un jour entier sans jouer. */
+    public int dayStreakOn(LocalDate today) {
+        return lastActiveDay == null || lastActiveDay.isBefore(today.minusDays(1)) ? 0 : dayStreak;
+    }
+
+    /** Le compteur d'un badge ; {@code earned} : combien de paliers le joueur a déjà. */
+    public int value(BadgeMetric metric, TopicTally topics, int earned) {
+        return switch (metric) {
+            case HUMAN_DUELS -> wins + draws + losses;
+            case HUMAN_WINS -> wins;
+            case TOPIC_MASTERY -> topics.best();
+            case DISTINCT_TOPICS -> topics.played();
+            case WIN_STREAK -> bestWinStreak;
+            case PERFECT_DUELS -> perfectDuels;
+            case FAST_ANSWERS -> fastAnswers;
+            case DAILY_STREAK -> bestDayStreak;
+            case FOLLOWERS_GAINED -> followers.size();
+            case CHALLENGES_SENT -> challenges.size();
+            case IMAGE_CORRECT -> illustratedAnswers;
+            case EARNED_BADGES -> earned;
+            case ONE_SHOT -> 0;
+        };
+    }
+
+    /** Les paliers que ce duel, déjà compté, fait gagner en plus de ceux que le joueur a. */
+    public Set<BadgeRung> badgesAfter(DuelFact duel, TopicTally topics, Set<BadgeRung> held) {
         Set<BadgeRung> granted = new HashSet<>();
         granted.add(new BadgeRung(Badge.MASTER, BadgeTier.FER));
         if (duel.outcome() == DuelOutcome.WIN) {
@@ -110,64 +136,29 @@ public class PlayerProgress extends AbstractAggregateRoot<PlayerProgress> implem
         if (winStreak >= STREAK_MASTER) {
             granted.add(feat(Badge.STREAK_MASTER));
         }
-        return earn(granted, topics, duel.endedAt());
+        return newBadges(granted, topics, held);
     }
 
-    public PlayerProgress followedBy(PlayerIdentifier follower, TopicTally topics, Instant now) {
-        if (followers.add(follower)) {
-            earn(Set.of(), topics, now);
-        }
-        return this;
-    }
-
-    public PlayerProgress challenged(GameIdentifier game, TopicTally topics, Instant now) {
-        if (challenges.add(game)) {
-            earn(Set.of(), topics, now);
-        }
-        return this;
-    }
-
-    public boolean opensDay(LocalDate day) {
-        return !day.equals(lastActiveDay);
-    }
-
-    /** La série encore vivante : elle tombe à zéro après un jour entier sans jouer. */
-    public int dayStreakOn(LocalDate today) {
-        return lastActiveDay == null || lastActiveDay.isBefore(today.minusDays(1)) ? 0 : dayStreak;
-    }
-
-    public int value(BadgeMetric metric, TopicTally topics) {
-        return switch (metric) {
-            case HUMAN_DUELS -> wins + draws + losses;
-            case HUMAN_WINS -> wins;
-            case TOPIC_MASTERY -> topics.best();
-            case DISTINCT_TOPICS -> topics.played();
-            case WIN_STREAK -> bestWinStreak;
-            case PERFECT_DUELS -> perfectDuels;
-            case FAST_ANSWERS -> fastAnswers;
-            case DAILY_STREAK -> bestDayStreak;
-            case FOLLOWERS_GAINED -> followers.size();
-            case CHALLENGES_SENT -> challenges.size();
-            case IMAGE_CORRECT -> illustratedAnswers;
-            case EARNED_BADGES -> badges.size();
-            case ONE_SHOT -> 0;
-        };
+    /** Les paliers que ses compteurs font gagner en plus de ceux que le joueur a. */
+    public Set<BadgeRung> badges(TopicTally topics, Set<BadgeRung> held) {
+        return newBadges(Set.of(), topics, held);
     }
 
     private static BadgeRung feat(Badge badge) {
         return new BadgeRung(badge, badge.tiers().getFirst());
     }
 
-    /** Un badge de collection en compte un de plus : le catalogue le range en dernier, un seul passage suffit. */
-    private Set<BadgeRung> earn(Set<BadgeRung> granted, TopicTally topics, Instant now) {
+    /** Dans l'ordre du catalogue. Un badge de collection en compte un de plus : rangé en dernier, un seul passage suffit. */
+    private Set<BadgeRung> newBadges(Set<BadgeRung> granted, TopicTally topics, Set<BadgeRung> held) {
         Set<BadgeRung> earned = new TreeSet<>();
         for (Badge badge : Badge.values()) {
             for (BadgeTier tier : badge.tiers()) {
                 BadgeRung rung = new BadgeRung(badge, tier);
-                boolean reached = granted.contains(rung) || badge.type() == BadgeType.LADDER && value(badge.metric(), topics) >= rung.target();
-                if (reached && badges.putIfAbsent(rung, now) == null) {
+                boolean reached = granted.contains(rung)
+                        || badge.type() == BadgeType.LADDER && value(badge.metric(), topics, held.size() + earned.size()) >= rung.target();
+                if (reached && !held.contains(rung)) {
                     earned.add(rung);
-                    registerEvent(new BadgeEarned(id, player.getId(), rung));                }
+                }
             }
         }
         return earned;

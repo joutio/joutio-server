@@ -10,9 +10,9 @@ import com.joutio.game.valueobject.PlayedTopic;
 import com.joutio.game.valueobject.RoundStatus;
 import com.joutio.game.valueobject.Seat;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.aggregate.DuelReward;
-import com.joutio.progression.aggregate.PlayerProgress;
-import com.joutio.progression.aggregate.TopicProgress;
+import com.joutio.progression.aggregate.DuelGains;
+import com.joutio.progression.aggregate.PlayerRating;
+import com.joutio.progression.aggregate.TopicMastery;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.valueobject.TitleTier;
 import java.util.List;
@@ -59,10 +59,10 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
     /**
      * Ce que la progression a compté d'un duel entre humains.
      *
-     * @param opponentReward absente quand l'adversaire a supprimé son compte
+     * @param opponentGains absents quand l'adversaire a supprimé son compte
      */
-    public record Counted(DuelReward reward, @Nullable DuelReward opponentReward, PlayerProgress progress,
-                          TopicProgress topicProgress, Streaks streaks) {}
+    public record Counted(DuelGains gains, @Nullable DuelGains opponentGains, PlayerRating rating,
+                          TopicMastery mastery, Streaks streaks) {}
 
     public static ResultScreen of(Game game, PlayerIdentifier reader, boolean opponentPresent,
                                   Map<PlayerIdentifier, DuelPlayerCard> cards, Language language, @Nullable Counted counted) {
@@ -77,12 +77,12 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
         Streaks streaks = null;
         Integer streakDay = null;
         if (counted != null) {
-            reward = new Reward(counted.reward().getXp(), counted.reward().getVictoryBonus());
+            reward = new Reward(counted.gains().getXp(), counted.gains().getVictoryBonus());
             elo = eloOf(counted, me.other() == Seat.FIRST ? game.getFirstRating() : game.getSecondRating());
             mastery = masteryOf(counted, topic, language);
-            badges = counted.reward().getBadges().stream().sorted().map(BadgeItem::of).toList();
+            badges = counted.gains().getBadges().stream().sorted().map(BadgeItem::of).toList();
             streaks = counted.streaks();
-            streakDay = counted.reward().getStreakDay();
+            streakDay = counted.gains().getStreakDay();
         }
         return new ResultScreen(game.getId(), game.outcomeFor(reader),
                 game.getForfeiter() == null ? null : game.getForfeiter().getId(), game.getCancelReason(),
@@ -103,20 +103,20 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
 
     /** Sans compte de l'adversaire, son Elo est celui du départ de la partie. */
     private static Elo eloOf(Counted counted, int opponentStartRating) {
-        DuelReward mine = counted.reward();
-        DuelReward theirs = counted.opponentReward();
+        DuelGains mine = counted.gains();
+        DuelGains theirs = counted.opponentGains();
         return new Elo(mine.getRating(), mine.getRatingChange(), mine.isRated(),
-                Math.max(counted.progress().getPeakRating(), mine.getRating()), counted.progress().getRatedGames(),
+                Math.max(counted.rating().getPeakRating(), mine.getRating()), counted.rating().getRatedGames(),
                 theirs == null ? opponentStartRating : theirs.getRating(),
                 theirs == null ? 0 : theirs.getRatingChange(), theirs != null && theirs.isRated());
     }
 
     private static Mastery masteryOf(Counted counted, PlayedTopic topic, Language language) {
-        MasteryItem mastery = MasteryItem.of(counted.topicProgress().getXp());
-        List<ReachedTitle> reached = counted.reward().getTiers().stream().sorted()
+        MasteryItem mastery = MasteryItem.of(counted.mastery().getXp());
+        List<ReachedTitle> reached = counted.gains().getTiers().stream().sorted()
                 .map(tier -> new ReachedTitle(tier, topic.title(tier, language)))
                 .toList();
-        return new Mastery(mastery.xp(), counted.reward().getXp(), mastery.tier(), mastery.nextTier(),
+        return new Mastery(mastery.xp(), counted.gains().getXp(), mastery.tier(), mastery.nextTier(),
                 mastery.progressPercent(), mastery.remainingXp(), reached);
     }
 }

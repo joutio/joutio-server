@@ -11,8 +11,8 @@ import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.PremiumSource;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.aggregate.TopicProgress;
-import com.joutio.progression.repository.TopicProgresses;
+import com.joutio.progression.aggregate.TopicMastery;
+import com.joutio.progression.repository.TopicMasteries;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.AvatarStyle;
 import com.joutio.progression.valueobject.WornTitle;
@@ -38,7 +38,7 @@ class LockerServiceTests {
 
     @Autowired LockerService lockers;
     @Autowired AccountService accounts;
-    @Autowired TopicProgresses progresses;
+    @Autowired TopicMasteries progresses;
     @Autowired JdbcClient jdbc;
     PlayerIdentifier ada;
     AccountIdentifier account;
@@ -75,7 +75,7 @@ class LockerServiceTests {
     @Test
     void aTitleIsEarnedInItsOwnTopic() {
         TopicIdentifier topic = new TopicIdentifier(UUID.randomUUID());
-        TopicProgress progress = new TopicProgress(ada, topic);
+        TopicMastery progress = new TopicMastery(ada, topic);
         progress.gain(600, Instant.parse("2026-12-01T12:00:00Z"));
         progresses.save(progress);
 

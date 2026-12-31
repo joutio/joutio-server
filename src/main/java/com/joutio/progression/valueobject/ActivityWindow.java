@@ -1,6 +1,6 @@
 package com.joutio.progression.valueobject;
 
-import com.joutio.progression.problem.PlayerProgressProblem.InvalidActivityRange;
+import com.joutio.progression.problem.DuelGainsProblem.InvalidActivityRange;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;

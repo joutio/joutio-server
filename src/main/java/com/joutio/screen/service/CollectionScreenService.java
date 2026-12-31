@@ -4,7 +4,7 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.aggregate.Possession;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.service.EarnedBadgeService;
 import com.joutio.progression.service.PossessionService;
 import com.joutio.progression.valueobject.Article;
 import com.joutio.progression.valueobject.AvatarStyle;
@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CollectionScreenService {
 
     private final PossessionService possessions;
-    private final PlayerProgressService progress;
+    private final EarnedBadgeService badges;
     private final AccountService accounts;
 
     public CollectionScreen of(PlayerIdentifier me) {
@@ -45,7 +45,7 @@ public class CollectionScreenService {
     /** Tout le catalogue, dans son ordre. */
     public List<ArticleItem> articles(PlayerIdentifier me) {
         Map<Article, Possession> owned = possessions.of(me).stream().collect(Collectors.toMap(Possession::getArticle, Function.identity()));
-        Map<Badge, BadgeStanding> standings = progress.badges(me).stream().collect(Collectors.toMap(BadgeStanding::badge, Function.identity()));
+        Map<Badge, BadgeStanding> standings = badges.standings(me).stream().collect(Collectors.toMap(BadgeStanding::badge, Function.identity()));
         boolean premium = accounts.premium(new AccountIdentifier(me.id()));
         return Arrays.stream(Article.values()).map(article -> {
             Optional<AvatarStyle> style = AvatarStyle.of(article);

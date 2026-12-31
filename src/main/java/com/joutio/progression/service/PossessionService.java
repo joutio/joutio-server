@@ -3,7 +3,7 @@ package com.joutio.progression.service;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.aggregate.Possession;
-import com.joutio.progression.event.PlayerProgressEvent.BadgeEarned;
+import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
 import com.joutio.progression.repository.Possessions;
 import com.joutio.progression.valueobject.Article;
 import com.joutio.progression.valueobject.ArticleOrigin;

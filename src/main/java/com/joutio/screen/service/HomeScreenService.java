@@ -5,8 +5,9 @@ import com.joutio.identity.service.AccountService;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.PlayerProgress;
-import com.joutio.progression.service.PlayerProgressService;
+import com.joutio.progression.aggregate.PlayerRating;
+import com.joutio.progression.service.PlayerRatingService;
+import com.joutio.progression.service.PlayerStatisticsService;
 import com.joutio.screen.view.FollowedTopicsScreen;
 import com.joutio.screen.view.HomeScreen;
 import com.joutio.screen.view.TopicItem;
@@ -38,20 +39,21 @@ public class HomeScreenService {
 
     private final PlayerService players;
     private final AccountService accounts;
-    private final PlayerProgressService progress;
+    private final PlayerRatingService ratings;
+    private final PlayerStatisticsService statistics;
     private final TopicService topics;
     private final TopicPlayService plays;
 
     public HomeScreen home(PlayerIdentifier me) {
         Optional<Player> player = players.find(me);
         Language language = player.map(Player::getLanguage).orElse(Language.FR);
-        PlayerProgress duels = progress.of(me);
+        PlayerRating rating = ratings.of(me);
         TopicFilter all = new TopicFilter(TopicScope.ALL, me, "", Set.of());
         return new HomeScreen(
                 player.map(found -> found.getPseudonym().pseudonym()).orElse(null),
                 accounts.premium(new AccountIdentifier(me.id())),
-                duels.getRatedGames() > 0 ? duels.getRating() : null,
-                progress.dayStreak(me),
+                rating.getRatedGames() > 0 ? rating.getRating() : null,
+                statistics.dayStreak(me),
                 items(plays.trending(RAIL), language),
                 items(topics.catalog(all, TopicOrder.RECENT, PageRequest.of(0, RAIL)).getContent(), language));
     }

@@ -66,24 +66,26 @@ abstract class PlayersScreenTestSupport extends ScreenTestSupport {
     }
 
     void duels(PlayerIdentifier player, int rating, int peak, int rated, int wins, int draws, int losses, int streak, int best) {
-        jdbc.sql("insert into player_progress (id, player, rating, peak_rating, rated_games, wins, draws, losses, win_streak, best_win_streak, best_score, perfect_duels, fast_answers, illustrated_answers, day_streak, best_day_streak, last_active_day, version) values (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, ?, ?, ?, 0)")
-                .params(UUID.randomUUID(), player.id(), rating, peak, rated, wins, draws, losses, streak, best, today()).update();
+        jdbc.sql("insert into player_rating (id, player, rating, peak_rating, rated_games, version) values (?, ?, ?, ?, ?, 0)")
+                .params(UUID.randomUUID(), player.id(), rating, peak, rated).update();
+        jdbc.sql("insert into player_statistics (id, player, wins, draws, losses, win_streak, best_win_streak, best_score, perfect_duels, fast_answers, illustrated_answers, day_streak, best_day_streak, last_active_day, version) values (?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, ?, ?, ?, 0)")
+                .params(UUID.randomUUID(), player.id(), wins, draws, losses, streak, best, today()).update();
     }
 
     /** Un sujet joué {@code games} fois, et ses paliers débloqués à ces dates. */
     UUID topicGames(PlayerIdentifier player, TopicIdentifier topic, int games, int xp) {
         topicXp(player, topic, xp);
-        jdbc.sql("update topic_progress set games = ? where player = ? and topic = ?").params(games, player.id(), topic.id()).update();
-        return jdbc.sql("select id from topic_progress where player = ? and topic = ?").params(player.id(), topic.id()).query(UUID.class).single();
+        jdbc.sql("update topic_mastery set games = ? where player = ? and topic = ?").params(games, player.id(), topic.id()).update();
+        return jdbc.sql("select id from topic_mastery where player = ? and topic = ?").params(player.id(), topic.id()).query(UUID.class).single();
     }
 
     void title(UUID progress, String tier, Instant at) {
-        jdbc.sql("insert into topic_progress_titles (topic_progress_id, tier, unlocked_at) values (?, ?, ?)")
+        jdbc.sql("insert into topic_mastery_titles (topic_mastery_id, tier, unlocked_at) values (?, ?, ?)")
                 .params(progress, tier, at.atOffset(ZoneOffset.UTC)).update();
     }
 
     void reward(PlayerIdentifier player, LocalDate day) {
-        jdbc.sql("insert into duel_reward (id, player, game, opponent, day, xp, victory_bonus, rating, rating_change, rated) values (?, ?, ?, ?, ?, 0, 0, 200, 0, false)")
+        jdbc.sql("insert into duel_gains (id, player, game, opponent, day, xp, victory_bonus, rating, rating_change, rated) values (?, ?, ?, ?, ?, 0, 0, 200, 0, false)")
                 .params(UUID.randomUUID(), player.id(), UUID.randomUUID(), UUID.randomUUID(), day).update();
     }
 }

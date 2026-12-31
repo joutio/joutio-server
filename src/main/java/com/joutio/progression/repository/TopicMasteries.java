@@ -2,8 +2,8 @@ package com.joutio.progression.repository;
 
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.aggregate.TopicProgress;
-import com.joutio.progression.identifier.TopicProgressIdentifier;
+import com.joutio.progression.aggregate.TopicMastery;
+import com.joutio.progression.identifier.TopicMasteryIdentifier;
 import com.joutio.progression.valueobject.LeaderboardRow;
 import com.joutio.progression.valueobject.TopicTally;
 import com.joutio.progression.valueobject.UnlockedTitle;
@@ -21,33 +21,33 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
-public interface TopicProgresses extends Repository<TopicProgress, TopicProgressIdentifier> {
+public interface TopicMasteries extends Repository<TopicMastery, TopicMasteryIdentifier> {
 
-    TopicProgress save(TopicProgress progress);
+    TopicMastery save(TopicMastery mastery);
 
-    Page<TopicProgress> findByPlayer(Association<Player, PlayerIdentifier> player, Pageable page);
+    Page<TopicMastery> findByPlayer(Association<Player, PlayerIdentifier> player, Pageable page);
 
-    @Query(value = "select p.topic as topic, key(t) as tier, value(t) as unlockedAt from TopicProgress p join p.titles t where p.player = :player",
-            countQuery = "select count(value(t)) from TopicProgress p join p.titles t where p.player = :player")
+    @Query(value = "select p.topic as topic, key(t) as tier, value(t) as unlockedAt from TopicMastery p join p.titles t where p.player = :player",
+            countQuery = "select count(value(t)) from TopicMastery p join p.titles t where p.player = :player")
     Page<UnlockedTitle> findTitles(Association<Player, PlayerIdentifier> player, Pageable page);
 
-    @Query(value = "select p.topic as topic, key(t) as tier, value(t) as unlockedAt from TopicProgress p join p.titles t where p.player = :player and key(t) = :tier",
-            countQuery = "select count(value(t)) from TopicProgress p join p.titles t where p.player = :player and key(t) = :tier")
+    @Query(value = "select p.topic as topic, key(t) as tier, value(t) as unlockedAt from TopicMastery p join p.titles t where p.player = :player and key(t) = :tier",
+            countQuery = "select count(value(t)) from TopicMastery p join p.titles t where p.player = :player and key(t) = :tier")
     Page<UnlockedTitle> findTitlesOfTier(Association<Player, PlayerIdentifier> player, TitleTier tier, Pageable page);
 
     /** La version avance même quand seul un mois change. */
     @Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
-    Optional<TopicProgress> findForChangeByPlayerAndTopic(Association<Player, PlayerIdentifier> player, Association<Topic, TopicIdentifier> topic);
+    Optional<TopicMastery> findForChangeByPlayerAndTopic(Association<Player, PlayerIdentifier> player, Association<Topic, TopicIdentifier> topic);
 
-    Optional<TopicProgress> findByPlayerAndTopic(Association<Player, PlayerIdentifier> player, Association<Topic, TopicIdentifier> topic);
+    Optional<TopicMastery> findByPlayerAndTopic(Association<Player, PlayerIdentifier> player, Association<Topic, TopicIdentifier> topic);
 
-    @Query("select new com.joutio.progression.valueobject.TopicTally(coalesce(max(p.xp), 0), cast(count(p) as integer)) from TopicProgress p where p.player = :player and p.xp > 0")
+    @Query("select new com.joutio.progression.valueobject.TopicTally(coalesce(max(p.xp), 0), cast(count(p) as integer)) from TopicMastery p where p.player = :player and p.xp > 0")
     TopicTally tally(Association<Player, PlayerIdentifier> player);
 
-    @Query("select p.player as player, p.xp as xp from TopicProgress p where p.topic = :topic and p.xp > 0 order by p.xp desc, p.player")
+    @Query("select p.player as player, p.xp as xp from TopicMastery p where p.topic = :topic and p.xp > 0 order by p.xp desc, p.player")
     Page<LeaderboardRow> findAllTime(Association<Topic, TopicIdentifier> topic, Pageable page);
 
-    @Query("select p.player as player, p.xp as xp from TopicProgress p where p.topic = :topic and p.xp > 0 and p.player in :players order by p.xp desc, p.player")
+    @Query("select p.player as player, p.xp as xp from TopicMastery p where p.topic = :topic and p.xp > 0 and p.player in :players order by p.xp desc, p.player")
     Page<LeaderboardRow> findAllTimeAmong(Association<Topic, TopicIdentifier> topic, Collection<Association<Player, PlayerIdentifier>> players, Pageable page);
 
     @Query("""
@@ -61,10 +61,10 @@ public interface TopicProgresses extends Repository<TopicProgress, TopicProgress
     Page<LeaderboardRow> findMonthAmong(Association<Topic, TopicIdentifier> topic, LocalDate month,
                                         Collection<Association<Player, PlayerIdentifier>> players, Pageable page);
 
-    @Query("select count(p) from TopicProgress p where p.topic = :topic and (p.xp > :xp or p.xp = :xp and p.player < :player)")
+    @Query("select count(p) from TopicMastery p where p.topic = :topic and (p.xp > :xp or p.xp = :xp and p.player < :player)")
     long countBefore(Association<Topic, TopicIdentifier> topic, int xp, Association<Player, PlayerIdentifier> player);
 
-    @Query("select count(p) from TopicProgress p where p.topic = :topic and p.player in :players and (p.xp > :xp or p.xp = :xp and p.player < :player)")
+    @Query("select count(p) from TopicMastery p where p.topic = :topic and p.player in :players and (p.xp > :xp or p.xp = :xp and p.player < :player)")
     long countBeforeAmong(Association<Topic, TopicIdentifier> topic, int xp, Association<Player, PlayerIdentifier> player,
                           Collection<Association<Player, PlayerIdentifier>> players);
 

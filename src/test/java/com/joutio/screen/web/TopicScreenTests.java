@@ -46,7 +46,7 @@ class TopicScreenTests extends ScreenTestSupport {
         topicXp(bob, topic, 900);
         GameIdentifier duel = games.create(GameFixtures.played(topic), GameFixtures.opponents(ada, bob), GameFixtures.questions());
         games.forfeit(duel, bob);
-        await().until(() -> jdbc.sql("select count(*) from duel_reward where game = ?").param(duel.id()).query(Long.class).single() == 2);
+        await().until(() -> jdbc.sql("select count(*) from duel_gains where game = ?").param(duel.id()).query(Long.class).single() == 2);
         GameIdentifier training = games.create(GameFixtures.played(topic), new Opponents(ada, new PlayerIdentifier(AccountIdentifier.SYSTEM.id()), 200, 200, BotDifficulty.EASY),
                 GameFixtures.questions());
 
@@ -118,8 +118,8 @@ class TopicScreenTests extends ScreenTestSupport {
         TopicIdentifier topic = topic("Histoire");
         GameIdentifier duel = games.create(GameFixtures.played(topic), GameFixtures.opponents(ada, bob), GameFixtures.questions());
         games.forfeit(duel, bob);
-        await().until(() -> jdbc.sql("select count(*) from duel_reward where game = ?").param(duel.id()).query(Long.class).single() == 2);
-        jdbc.sql("update duel_reward set rated = false where game = ?").param(duel.id()).update();
+        await().until(() -> jdbc.sql("select count(*) from duel_gains where game = ?").param(duel.id()).query(Long.class).single() == 2);
+        jdbc.sql("update duel_gains set rated = false where game = ?").param(duel.id()).update();
         jdbc.sql("delete from player where id = ?").param(bob.id()).update();
 
         JsonNode game = screen(ada, "topics/{id}", topic.id()).path("recentGames").path(0);

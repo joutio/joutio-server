@@ -1,19 +1,13 @@
 package com.joutio.moderation.valueobject;
 
-import java.time.Duration;
 import java.time.Instant;
-import org.jmolecules.ddd.types.ValueObject;
 
 /** Combien d'envois d'un même formulaire un expéditeur peut faire. */
-public record ReportThrottleRules(int sendings, Duration window) implements ValueObject {
+public interface ReportThrottleRules {
 
-    public static final ReportThrottleRules STANDARD = new ReportThrottleRules(5, Duration.ofHours(1));
+    ReportThrottleRules STANDARD = new StandardReportThrottleRules();
 
-    public boolean admits(int alreadySent) {
-        return alreadySent < sendings;
-    }
+    boolean admits(int alreadySent);
 
-    public Instant countedFrom(Instant now) {
-        return now.minus(window);
-    }
+    Instant countedFrom(Instant now);
 }

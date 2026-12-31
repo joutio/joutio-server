@@ -1,13 +1,11 @@
 package com.joutio.topic.valueobject;
 
-import org.jmolecules.ddd.types.ValueObject;
-
 /** Ce qu'il faut à un sujet pour se jouer : une question par manche, dans une même langue. */
-public record TopicRules(int playableQuestions) implements ValueObject {
+public interface TopicRules {
 
-    public static final TopicRules STANDARD = new TopicRules(7);
+    TopicRules STANDARD = new StandardTopicRules();
 
-    public boolean playable(long approvedQuestions) {
-        return approvedQuestions >= playableQuestions;
-    }
+    int playableQuestions();
+
+    boolean playable(long approvedQuestions);
 }

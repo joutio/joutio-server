@@ -28,7 +28,7 @@ class ModularityTests {
 
     /** What the compiler generates (lambdas, switches) is synthetic. */
     @Test
-    void aggregatesKeepTheirRulesInValueObjects() {
+    void aggregatesDeclareNoStaticMember() {
         members().that().areDeclaredInClassesThat().areAssignableTo(Entity.class)
                 .and().doNotHaveModifier(JavaModifier.SYNTHETIC)
                 .should().notHaveModifier(JavaModifier.STATIC)

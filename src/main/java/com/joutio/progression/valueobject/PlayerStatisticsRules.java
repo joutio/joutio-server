@@ -1,17 +1,11 @@
 package com.joutio.progression.valueobject;
 
-import org.jmolecules.ddd.types.ValueObject;
-
 /** Les exploits d'un duel qui donnent un badge. */
-public record PlayerStatisticsRules(int lightningAnswers, int masterStreak) implements ValueObject {
+public interface PlayerStatisticsRules {
 
-    public static final PlayerStatisticsRules STANDARD = new PlayerStatisticsRules(5, 10);
+    PlayerStatisticsRules STANDARD = new StandardPlayerStatisticsRules();
 
-    public boolean lightning(int fastAnswers) {
-        return fastAnswers >= lightningAnswers;
-    }
+    boolean lightning(int fastAnswers);
 
-    public boolean streakMaster(int winStreak) {
-        return winStreak >= masterStreak;
-    }
+    boolean streakMaster(int winStreak);
 }

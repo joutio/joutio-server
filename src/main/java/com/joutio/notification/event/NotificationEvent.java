@@ -15,5 +15,8 @@ public sealed interface NotificationEvent extends DomainEvent {
 
     record NotificationRead(NotificationIdentifier notification, PlayerIdentifier recipient) implements NotificationEvent {}
 
+    /** Le salon du défi accepté n'attend plus personne. */
+    record NotificationRoomClosed(NotificationIdentifier notification, PlayerIdentifier recipient) implements NotificationEvent {}
+
     record NotificationDeleted(NotificationIdentifier notification, PlayerIdentifier recipient) implements NotificationEvent {}
 }

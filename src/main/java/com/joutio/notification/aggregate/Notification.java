@@ -2,9 +2,12 @@ package com.joutio.notification.aggregate;
 
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.matchmaking.aggregate.Room;
+import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.notification.event.NotificationEvent.NotificationCreated;
 import com.joutio.notification.event.NotificationEvent.NotificationDeleted;
 import com.joutio.notification.event.NotificationEvent.NotificationRead;
+import com.joutio.notification.event.NotificationEvent.NotificationRoomClosed;
 import com.joutio.notification.identifier.NotificationIdentifier;
 import com.joutio.notification.problem.NotificationProblem.AnonymousActor;
 import com.joutio.notification.problem.NotificationProblem.NotRecipient;
@@ -45,6 +48,8 @@ public class Notification extends AbstractAggregateRoot<Notification> implements
     private @Nullable Association<Topic, TopicIdentifier> topic;
     /** La partie d'origine d'une revanche. */
     private @Nullable Association<Game, GameIdentifier> game;
+    /** Le salon d'un défi accepté, tant qu'il attend ses joueurs. */
+    private @Nullable Association<Room, RoomIdentifier> room;
     private @Nullable @Enumerated(EnumType.STRING) TopicUnpublishReason reason;
     private @Nullable Instant expiresAt;
     private @Nullable Instant readAt;
@@ -77,6 +82,20 @@ public class Notification extends AbstractAggregateRoot<Notification> implements
 
     public Notification rematchOf(@Nullable GameIdentifier game) {
         this.game = game == null ? null : Association.forId(game);
+        return this;
+    }
+
+    public Notification opening(RoomIdentifier room) {
+        this.room = Association.forId(room);
+        return this;
+    }
+
+    /** Partie lancée, salon annulé ou expiré : la ligne reste, elle n'ouvre plus rien. */
+    public Notification closeRoom() {
+        if (room != null) {
+            room = null;
+            registerEvent(new NotificationRoomClosed(id, recipient.getId()));
+        }
         return this;
     }
 

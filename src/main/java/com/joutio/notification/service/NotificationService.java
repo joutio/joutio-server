@@ -11,6 +11,7 @@ import com.joutio.topic.valueobject.TeamRole;
 import com.joutio.topic.valueobject.TopicName;
 import com.joutio.shared.valueobject.Language;
 import java.util.Objects;
+import com.joutio.matchmaking.aggregate.Room;
 import com.joutio.matchmaking.event.ChallengeEvent.ChallengeAccepted;
 import com.joutio.matchmaking.event.ChallengeEvent.ChallengeCancelled;
 import com.joutio.matchmaking.event.ChallengeEvent.ChallengeDeclined;
@@ -140,8 +141,9 @@ public class NotificationService {
     @ApplicationModuleListener
     void on(ChallengeAccepted event) {
         withdraw(NotificationType.CHALLENGE_RECEIVED, event.challenge().id());
-        write(by(draft(event.issuer(), NotificationType.CHALLENGE_ACCEPTED, event.challenge().id(), event.acceptedAt()), event.opponent())
-                .about(event.topic()), false);
+        Notification accepted = by(draft(event.issuer(), NotificationType.CHALLENGE_ACCEPTED, event.challenge().id(), event.acceptedAt()), event.opponent())
+                .about(event.topic());
+        write(rooms.find(event.room()).filter(Room::waiting).map(room -> accepted.opening(room.getId())).orElse(accepted), false);
     }
 
     @ApplicationModuleListener
@@ -356,5 +358,6 @@ public class NotificationService {
 
     private void closed(RoomIdentifier room) {
         withdraw(NotificationType.WIZZ, room.id());
+        notifications.findByRoom(Association.forId(room)).forEach(it -> notifications.save(it.closeRoom()));
     }
 }

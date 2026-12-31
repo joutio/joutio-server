@@ -166,6 +166,22 @@ class NotificationServiceTests {
     }
 
     @Test
+    void anAcceptedChallengeOpensItsRoomUntilTheRoomCloses() {
+        ChallengeIdentifier challenge = challenges.issue(ada, bob, topic, null);
+        awaitReactions();
+        challenges.accept(challenge, bob);
+        RoomIdentifier room = rooms.waiting(ada).getFirst().getId();
+        assertThat(only(ada).getRoom().getId()).isEqualTo(room);
+
+        rooms.cancel(room, ada);
+
+        assertThat(only(ada)).satisfies(it -> {
+            assertThat(it.getType()).isEqualTo(NotificationType.CHALLENGE_ACCEPTED);
+            assertThat(it.getRoom()).isNull();
+        });
+    }
+
+    @Test
     void aDeclinedChallengeDeletesTheInvitationAndTellsTheIssuer() {
         ChallengeIdentifier challenge = challenges.issue(ada, bob, topic, null);
         awaitReactions();

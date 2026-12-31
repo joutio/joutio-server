@@ -10883,6 +10883,7 @@
           "gameId",
           "notificationId",
           "read",
+          "roomId",
           "sourceId",
           "topic",
           "topicUnpublishReason",
@@ -10929,6 +10930,10 @@
             "type": "string"
           },
           "gameId": {
+            "type": "string",
+            "nullable": true
+          },
+          "roomId": {
             "type": "string",
             "nullable": true
           },

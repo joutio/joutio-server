@@ -68,6 +68,7 @@ public class NotificationsScreenService {
                 it.getTopic() == null ? null : named.get(it.getTopic().getId()),
                 it.getSource(),
                 it.getGame() == null ? null : it.getGame().getId(),
+                it.getRoom() == null ? null : it.getRoom().getId(),
                 it.getReason(),
                 it.getExpiresAt(),
                 it.getReadAt() != null,

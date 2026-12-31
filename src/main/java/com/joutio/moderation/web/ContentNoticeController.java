@@ -18,6 +18,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.servlet.http.HttpServletRequest;
 import com.joutio.moderation.aggregate.ContentNotice;
 import com.joutio.moderation.identifier.ContentNoticeIdentifier;
+import com.joutio.moderation.problem.ContentNoticeProblem.ContentNoticeIncomplete;
 import com.joutio.moderation.service.ContentNoticeService;
 import com.joutio.moderation.valueobject.NoticeCategory;
 import com.joutio.moderation.valueobject.NoticeDecision;
@@ -57,7 +58,7 @@ class ContentNoticeController {
         /** Un champ vide se refuse avant la validation, avec son code. */
         SubmitContentNoticeRequest {
             if (blank(name) || blank(email) || quality == null || blank(contentUrl) || category == null || blank(description)) {
-                throw ContentNotice.invalid();
+                throw new ContentNoticeIncomplete();
             }
         }
 

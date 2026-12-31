@@ -16,7 +16,7 @@ import com.joutio.progression.repository.TopicProgresses;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.AvatarStyle;
 import com.joutio.progression.valueobject.WornTitle;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.TitleTier;
 import java.time.Instant;

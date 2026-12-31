@@ -44,7 +44,7 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.presence.service.VisitService;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.topic.event.TopicEvent.TopicUnpublished;
 import com.joutio.topic.identifier.QuestionIdentifier;
 import com.joutio.topic.identifier.TopicIdentifier;

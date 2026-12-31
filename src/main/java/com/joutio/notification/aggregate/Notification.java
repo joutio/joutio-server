@@ -6,12 +6,13 @@ import com.joutio.notification.event.NotificationEvent.NotificationCreated;
 import com.joutio.notification.event.NotificationEvent.NotificationDeleted;
 import com.joutio.notification.event.NotificationEvent.NotificationRead;
 import com.joutio.notification.identifier.NotificationIdentifier;
+import com.joutio.notification.problem.NotificationProblem.AnonymousActor;
+import com.joutio.notification.problem.NotificationProblem.NotRecipient;
 import com.joutio.notification.valueobject.NotificationType;
 import com.joutio.notification.valueobject.TopicUnpublishReason;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.valueobject.Pseudonym;
-import com.joutio.shared.exception.Problem;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import jakarta.persistence.EnumType;
@@ -24,7 +25,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /**
  * Une ligne de la boîte d'un joueur. Seul son destinataire la lit et la supprime ; un signalement n'a jamais d'auteur. Le même
@@ -63,7 +63,7 @@ public class Notification extends AbstractAggregateRoot<Notification> implements
     /** L'auteur et son pseudonyme à l'écriture. */
     public Notification by(PlayerIdentifier actor, @Nullable Pseudonym pseudonym) {
         if (type.anonymous()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:notification:anonymousActor", "This notification type never keeps its actor");
+            throw new AnonymousActor();
         }
         this.actor = Association.forId(actor);
         this.pseudonym = pseudonym;
@@ -106,7 +106,7 @@ public class Notification extends AbstractAggregateRoot<Notification> implements
 
     public void requireRecipient(PlayerIdentifier player) {
         if (!recipient.pointsTo(player)) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:notification:notRecipient", "Only the recipient can change this notification");
+            throw new NotRecipient();
         }
     }
 }

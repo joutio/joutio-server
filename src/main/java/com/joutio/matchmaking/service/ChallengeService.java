@@ -2,6 +2,7 @@ package com.joutio.matchmaking.service;
 
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.problem.GameProblem.GameNotFound;
 import com.joutio.game.service.GameService;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
@@ -13,16 +14,25 @@ import com.joutio.matchmaking.valueobject.RoomOrigin;
 import com.joutio.player.event.BlockEvent.PlayerBlocked;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.identity.event.AccountEvent.AccountSuspended;
+import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeAlreadyPending;
+import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeNotFound;
+import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeQuotaExceeded;
+import com.joutio.matchmaking.problem.ChallengeProblem.InvalidRematch;
+import com.joutio.matchmaking.problem.ChallengeProblem.OpponentDeleted;
+import com.joutio.matchmaking.problem.ChallengeProblem.OpponentSuspended;
+import com.joutio.matchmaking.problem.ChallengeProblem.RematchNotAllowed;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.player.problem.PlayerProblem.PlayerNotFound;
+import com.joutio.player.problem.PlayerProblem.PlayerUnavailable;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.TopicUnavailable;
 import com.joutio.topic.service.TopicService;
 import java.time.Clock;
 import java.time.Duration;
@@ -33,7 +43,6 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -43,7 +52,6 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.MinuteHasPassed;
 import org.springframework.resilience.annotation.Retryable;
@@ -71,22 +79,21 @@ public class ChallengeService {
         Challenge challenge = new Challenge(issuer, opponent, topic, rematchOf, clock.instant());
         requireChallengeable(opponent);
         if (topics.find(topic).filter(Topic::published).isEmpty()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:unavailable", "This topic cannot be played");
+            throw new TopicUnavailable();
         }
         if (blocks.between(issuer, opponent)) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:player:unavailable", "This action is not available with this player");
+            throw new PlayerUnavailable();
         }
         if (rematchOf != null) {
             requireRematch(rematchOf, issuer, opponent);
         }
         List<Challenge> pending = pending(issuer);
         if (pending.stream().anyMatch(it -> it.getTopic().pointsTo(topic) && (it.getOpponent().pointsTo(opponent) || it.getIssuer().pointsTo(opponent)))) {
-            throw new Problem(HttpStatus.CONFLICT, "urn:joutio:challenge:alreadyPending", "A challenge is already pending with this player on this topic");
+            throw new ChallengeAlreadyPending();
         }
         int limit = accounts.premium(new AccountIdentifier(issuer.id())) ? PREMIUM : FREE;
         if (pending.stream().filter(it -> it.getIssuer().pointsTo(issuer)).count() >= limit) {
-            throw new Problem(HttpStatus.TOO_MANY_REQUESTS, "urn:joutio:challenge:quotaExceeded", "The player has reached the maximum number of pending challenges",
-                    Map.of("limit", limit, "premiumLimit", PREMIUM));
+            throw new ChallengeQuotaExceeded(limit, PREMIUM);
         }
         return challenges.save(challenge).getId();
     }
@@ -189,28 +196,27 @@ public class ChallengeService {
 
     private void requireChallengeable(PlayerIdentifier opponent) {
         if (accounts.find(new AccountIdentifier(opponent.id())).isEmpty()) {
-            throw new Problem(HttpStatus.NOT_FOUND, "urn:joutio:player:notFound", "No such player");
+            throw new PlayerNotFound();
         }
         if (players.find(opponent).isEmpty()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:challenge:opponentDeleted", "The opponent has deleted their account");
+            throw new OpponentDeleted();
         }
         if (accounts.suspension(new AccountIdentifier(opponent.id())).isPresent()) {
-            throw new Problem(HttpStatus.CONFLICT, "urn:joutio:challenge:opponentSuspended", "The opponent is suspended");
+            throw new OpponentSuspended();
         }
     }
 
     private void requireRematch(GameIdentifier id, PlayerIdentifier issuer, PlayerIdentifier opponent) {
-        Game game = games.find(id).orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:game:notFound", "No game with id " + id.id()));
+        Game game = games.find(id).orElseThrow(GameNotFound::new);
         if (!game.players().contains(issuer)) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:challenge:rematchNotAllowed", "The player did not play the source game");
+            throw new RematchNotAllowed();
         }
         if (game.getBot() != null || !game.players().contains(opponent)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:challenge:invalidRematch", "The source game did not oppose these two players");
+            throw new InvalidRematch();
         }
     }
 
     private void change(ChallengeIdentifier id, UnaryOperator<Challenge> change) {
-        challenges.save(change.apply(challenges.findById(id).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:challenge:notFound", "No challenge with id " + id.id()))));
+        challenges.save(change.apply(challenges.findById(id).orElseThrow(ChallengeNotFound::new)));
     }
 }

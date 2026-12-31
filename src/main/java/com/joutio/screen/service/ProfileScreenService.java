@@ -5,6 +5,7 @@ import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.GameHistoryFilter;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.player.problem.PlayerProblem.ProfileNotFound;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.progression.aggregate.Locker;
@@ -17,7 +18,6 @@ import com.joutio.progression.valueobject.BadgeStanding;
 import com.joutio.progression.valueobject.UnlockedTitle;
 import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.*;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.shared.valueobject.SearchResponse;
 import com.joutio.topic.identifier.TopicIdentifier;
@@ -33,7 +33,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Mon profil, son édition et ses sujets joués. */
@@ -90,8 +89,7 @@ public class ProfileScreenService {
     }
 
     public ProfileEditScreen edit(PlayerIdentifier me) {
-        Player player = players.find(me).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:profile:notFound", "No profile exists for this player"));
+        Player player = players.find(me).orElseThrow(ProfileNotFound::new);
         return new ProfileEditScreen(
                 player.getPseudonym().pseudonym(),
                 player.getBio() == null ? null : player.getBio().bio(),

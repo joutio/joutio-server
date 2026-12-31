@@ -19,7 +19,7 @@ import com.joutio.notification.valueobject.PushPlatform;
 import com.joutio.notification.valueobject.PushToken;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

@@ -4,16 +4,15 @@ import com.joutio.game.event.GameResultEvent.ResultEntered;
 import com.joutio.game.event.GameResultEvent.ResultLeft;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.game.identifier.GameResultIdentifier;
+import com.joutio.game.problem.GameProblem.ParticipantNotInGame;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import jakarta.persistence.Version;
 import java.util.UUID;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Le résultat d'un duel terminé, où ses deux joueurs se retrouvent : qui le regarde encore. Il naît à la première entrée. */
 @Getter
@@ -65,7 +64,7 @@ public class GameResult extends AbstractAggregateRoot<GameResult> implements Agg
         if (second.pointsTo(player)) {
             return first.getId();
         }
-        throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:participantNotInGame", "Ce joueur n'est pas dans cette partie");
+        throw new ParticipantNotInGame();
     }
 
     private void show(PlayerIdentifier player, boolean present) {

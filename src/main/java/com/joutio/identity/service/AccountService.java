@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.AccountProblem.AccountNotFound;
 import com.joutio.identity.repository.Accounts;
 import com.joutio.identity.valueobject.AccountFilter;
 import com.joutio.identity.valueobject.Email;
@@ -23,7 +24,6 @@ import com.joutio.identity.valueobject.ReinstatementReason;
 import com.joutio.identity.valueobject.SocialProvider;
 import com.joutio.identity.valueobject.SuspensionReason;
 import com.joutio.identity.valueobject.TermsVersion;
-import com.joutio.shared.exception.Problem;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,7 +35,6 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
-import org.springframework.http.HttpStatus;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -202,7 +201,6 @@ public class AccountService {
     }
 
     private void change(AccountIdentifier id, UnaryOperator<Account> change) {
-        accounts.save(change.apply(accounts.findForChangeById(id).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:user:notFound", "This account does not exist"))));
+        accounts.save(change.apply(accounts.findForChangeById(id).orElseThrow(AccountNotFound::new)));
     }
 }

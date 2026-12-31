@@ -30,7 +30,7 @@ import com.joutio.game.valueobject.GameStatus;
 import com.joutio.game.valueobject.Opponents;
 import com.joutio.game.valueobject.RoundStatus;
 import com.joutio.game.valueobject.Seat;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Random;

@@ -1,8 +1,10 @@
 package com.joutio.media.service;
 
 import com.joutio.media.configuration.MediaProperties;
+import com.joutio.media.problem.MediaAssetProblem.InvalidImage;
+import com.joutio.media.problem.MediaAssetProblem.UnsupportedImageFormat;
 import com.joutio.media.valueobject.NormalizedImage;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -25,7 +27,6 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.http.HttpStatus;
 
 /**
  * Vérifie puis réduit une image : JPEG ou PNG d'après le contenu, dimensions lues dans l'en-tête avant de décoder, réencodage
@@ -66,19 +67,19 @@ class ImageService {
         try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
-                throw unsupportedFormat();
+                throw new UnsupportedImageFormat();
             }
             ImageReader reader = readers.next();
             try {
                 if (!ACCEPTED.contains(reader.getFormatName().toLowerCase(Locale.ROOT))) {
-                    throw unsupportedFormat();
+                    throw new UnsupportedImageFormat();
                 }
                 reader.setInput(input, true, true);
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
                 if (width <= 0 || height <= 0 || width > properties.maxInputDimension() || height > properties.maxInputDimension()
                         || (long) width * height > properties.maxPixels()) {
-                    throw invalidImage("Inadmissible dimensions (" + width + "x" + height + ")");
+                    throw new InvalidImage("Inadmissible dimensions (" + width + "x" + height + ")");
                 }
                 return reader.read(0);
             } finally {
@@ -88,7 +89,7 @@ class ImageService {
             throw refused;
         } catch (IOException | RuntimeException unreadable) {
             // Un fichier abîmé fait aussi échouer le décodeur par une erreur non vérifiée.
-            throw invalidImage("Unreadable image");
+            throw new InvalidImage("Unreadable image");
         }
     }
 
@@ -159,13 +160,5 @@ class ImageService {
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
-    }
-
-    private static Problem unsupportedFormat() {
-        return new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:media:unsupportedFormat", "Only JPEG and PNG images are supported");
-    }
-
-    private static Problem invalidImage(String detail) {
-        return new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:media:invalidImage", detail);
     }
 }

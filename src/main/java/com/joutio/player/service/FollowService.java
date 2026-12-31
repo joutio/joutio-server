@@ -4,10 +4,10 @@ import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.player.aggregate.Follow;
 import com.joutio.player.event.BlockEvent.PlayerBlocked;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.player.problem.PlayerProblem.PlayerUnavailable;
 import com.joutio.player.repository.Follows;
 import com.joutio.player.valueobject.FollowFilter;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -17,7 +17,6 @@ import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +36,7 @@ public class FollowService {
             return;
         }
         if (blocks.between(follower, followed)) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:player:unavailable", "This action is not available with this player");
+            throw new PlayerUnavailable();
         }
         follows.save(new Follow(follower, followed, clock.instant()));
     }

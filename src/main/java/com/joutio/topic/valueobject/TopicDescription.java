@@ -1,18 +1,18 @@
 package com.joutio.topic.valueobject;
 
-import com.joutio.shared.exception.Problem;
+import com.joutio.topic.problem.TopicProblem.TopicDescriptionEmpty;
+import com.joutio.topic.problem.TopicProblem.TopicDescriptionTooLong;
 import org.jmolecules.ddd.types.ValueObject;
-import org.springframework.http.HttpStatus;
 
 public record TopicDescription(String description) implements ValueObject {
 
     public TopicDescription {
         description = description.trim();
         if (description.isEmpty()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:descriptionEmpty", "The description is empty");
+            throw new TopicDescriptionEmpty();
         }
         if (description.length() > 500) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:descriptionTooLong", "The description must not exceed 500 characters");
+            throw new TopicDescriptionTooLong();
         }
     }
 }

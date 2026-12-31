@@ -3,8 +3,10 @@ package com.joutio.identity.service;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.joutio.identity.configuration.IdentityProperties;
+import com.joutio.identity.problem.SignInProblem.FacebookEmailMissing;
+import com.joutio.identity.problem.SignInProblem.FacebookUnavailable;
+import com.joutio.identity.problem.SignInProblem.InvalidFacebookToken;
 import com.joutio.identity.valueobject.Email;
-import com.joutio.shared.exception.Problem;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.net.MalformedURLException;
@@ -16,7 +18,6 @@ import javax.crypto.spec.SecretKeySpec;
 import lombok.extern.slf4j.Slf4j;
 import org.jmolecules.ddd.annotation.Service;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -77,7 +78,7 @@ public class FacebookTokenService {
         if (StringUtils.hasText(accessToken)) {
             return access(accessToken);
         }
-        throw invalid();
+        throw new InvalidFacebookToken();
     }
 
     private Email identity(String idToken, @Nullable String nonce) {
@@ -85,12 +86,12 @@ public class FacebookTokenService {
         try {
             token = decoder.decode(idToken);
         } catch (BadJwtException forged) {
-            throw invalid();
+            throw new InvalidFacebookToken();
         } catch (JwtException unreachable) {
-            throw unavailable();
+            throw new FacebookUnavailable();
         }
         if (!StringUtils.hasText(nonce) || !nonce.equals(token.getClaimAsString("nonce"))) {
-            throw invalid();
+            throw new InvalidFacebookToken();
         }
         return email(token.getClaimAsString("email"));
     }
@@ -102,27 +103,27 @@ public class FacebookTokenService {
                     .retrieve().body(String.class)).path("data");
             String user = token.path("user_id").asString("");
             if (!token.path("is_valid").asBoolean(false) || !appId.equals(token.path("app_id").asString("")) || user.isEmpty()) {
-                throw invalid();
+                throw new InvalidFacebookToken();
             }
             JsonNode profile = read(graph.get()
                     .uri("/me?fields=id,name,email&access_token={token}&appsecret_proof={proof}", accessToken, proof(accessToken))
                     .retrieve().body(String.class));
             if (!user.equals(profile.path("id").asString(""))) {
-                throw invalid();
+                throw new InvalidFacebookToken();
             }
             return email(profile.path("email").asString(""));
         } catch (HttpClientErrorException refused) {
-            throw invalid();
+            throw new InvalidFacebookToken();
         } catch (RestClientException unreachable) {
             log.warn("Facebook Graph is unavailable: {}", unreachable.getClass().getSimpleName());
-            throw unavailable();
+            throw new FacebookUnavailable();
         }
     }
 
     /** Facebook annonce parfois du JSON en {@code text/javascript} : la réponse se lit comme un texte. */
     private JsonNode read(@Nullable String body) {
         if (body == null) {
-            throw invalid();
+            throw new InvalidFacebookToken();
         }
         return json.readTree(body);
     }
@@ -139,16 +140,8 @@ public class FacebookTokenService {
 
     private static Email email(@Nullable String email) {
         if (!StringUtils.hasText(email)) {
-            throw new Problem(HttpStatus.UNPROCESSABLE_CONTENT, "urn:joutio:auth:facebookEmailMissing", "Facebook did not provide an email");
+            throw new FacebookEmailMissing();
         }
         return new Email(email);
-    }
-
-    private static Problem invalid() {
-        return new Problem(HttpStatus.UNAUTHORIZED, "urn:joutio:auth:invalidFacebookToken", "This Facebook token is not valid");
-    }
-
-    private static Problem unavailable() {
-        return new Problem(HttpStatus.SERVICE_UNAVAILABLE, "urn:joutio:auth:facebookUnavailable", "Facebook sign-in is unavailable");
     }
 }

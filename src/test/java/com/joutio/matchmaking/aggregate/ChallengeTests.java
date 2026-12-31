@@ -7,7 +7,7 @@ import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.matchmaking.valueobject.ChallengeStatus;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.topic.identifier.TopicIdentifier;
 import java.time.Duration;
 import java.time.Instant;

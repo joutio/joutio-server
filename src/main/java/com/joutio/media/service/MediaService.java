@@ -6,6 +6,11 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.media.aggregate.MediaAsset;
 import com.joutio.media.configuration.MediaProperties;
 import com.joutio.media.identifier.MediaAssetIdentifier;
+import com.joutio.media.problem.MediaAssetProblem.FileMissing;
+import com.joutio.media.problem.MediaAssetProblem.FileTooLarge;
+import com.joutio.media.problem.MediaAssetProblem.MediaQuotaExceeded;
+import com.joutio.media.problem.MediaAssetProblem.RightsNotDeclared;
+import com.joutio.media.problem.MediaAssetProblem.UnknownMediaUrl;
 import com.joutio.media.repository.MediaAssets;
 import com.joutio.media.spi.ImageUsage;
 import com.joutio.shared.exception.ConcurrentChange;
@@ -15,7 +20,7 @@ import com.joutio.media.valueobject.MediaOrigin;
 import com.joutio.media.valueobject.NormalizedImage;
 import com.joutio.media.valueobject.RightsDeclaration;
 import com.joutio.media.valueobject.UploadedMedia;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
@@ -26,7 +31,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Propagation;
@@ -58,15 +62,13 @@ public class MediaService {
                                 @Nullable String termsVersion,
                                 @Nullable String sourceNote) {
         if (!rightsDeclared && properties.requireRightsDeclaration()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:media:rightsNotDeclared",
-                    "Confirm that you hold the rights to this image, or that it is free of rights (rightsDeclared=true)");
+            throw new RightsNotDeclared();
         }
         if (content == null || content.length == 0) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:media:fileMissing", "The multipart part 'file' is required and must not be empty");
+            throw new FileMissing();
         }
         if (content.length > properties.maxFileSize().toBytes()) {
-            throw new Problem(HttpStatus.CONTENT_TOO_LARGE, "urn:joutio:media:tooLarge",
-                    "A file must not exceed " + properties.maxFileSize().toBytes() + " bytes");
+            throw new FileTooLarge();
         }
         NormalizedImage image = images.normalize(content);
         Association<Account, AccountIdentifier> owner = Association.forId(uploader);
@@ -89,8 +91,7 @@ public class MediaService {
     @Transactional(readOnly = true)
     public void requireIssued(String url) {
         if (!storage.keyOf(url).filter(this::issued).isPresent()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:media:unknownUrl",
-                    "Send the image with POST /api/media and use the URL it answers");
+            throw new UnknownMediaUrl();
         }
     }
 
@@ -150,8 +151,7 @@ public class MediaService {
     private void admit(List<MediaAsset> owned, long additionalBytes) {
         long bytes = owned.stream().mapToLong(MediaAsset::getSizeBytes).sum();
         if (owned.size() >= properties.maxAssetsPerUser() || bytes + additionalBytes > properties.maxBytesPerUser().toBytes()) {
-            throw new Problem(HttpStatus.TOO_MANY_REQUESTS, "urn:joutio:media:quotaExceeded", "Image quota reached (max "
-                    + properties.maxAssetsPerUser() + " images and " + properties.maxBytesPerUser().toBytes() + " bytes)");
+            throw new MediaQuotaExceeded(properties.maxAssetsPerUser(), properties.maxBytesPerUser().toBytes());
         }
     }
 

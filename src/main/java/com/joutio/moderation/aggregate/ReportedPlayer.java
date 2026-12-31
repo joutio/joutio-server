@@ -7,11 +7,11 @@ import com.joutio.moderation.event.PlayerReportEvent.PlayerReported;
 import com.joutio.moderation.event.PlayerReportEvent.PlayerReportsErased;
 import com.joutio.moderation.identifier.PlayerReportIdentifier;
 import com.joutio.moderation.identifier.ReportedPlayerIdentifier;
+import com.joutio.moderation.problem.ReportedPlayerProblem.PlayerReportNotFound;
 import com.joutio.moderation.valueobject.PlayerReportReason;
 import com.joutio.moderation.valueobject.ReportOutcome;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Version;
@@ -26,7 +26,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Un joueur signalé, avec les signalements qui le visent. Aucune suspension n'en découle d'elle-même. */
 @Getter
@@ -58,7 +57,7 @@ public class ReportedPlayer extends AbstractAggregateRoot<ReportedPlayer> implem
 
     /** Sans effet sur un signalement déjà clos. */
     public ReportedPlayer resolve(PlayerReportIdentifier report, ReportOutcome outcome, PlayerIdentifier by, @Nullable String note, Instant now) {
-        PlayerReport found = reports.stream().filter(it -> it.getId().equals(report)).findFirst().orElseThrow(ReportedPlayer::reportNotFound);
+        PlayerReport found = reports.stream().filter(it -> it.getId().equals(report)).findFirst().orElseThrow(PlayerReportNotFound::new);
         if (found.isOpen()) {
             found.close(outcome, by, note, now);
             registerEvent(new PlayerReportReviewed(id, report, player.getId(), open(), reports.size(), lastReportedAt(), ++revision));
@@ -89,10 +88,6 @@ public class ReportedPlayer extends AbstractAggregateRoot<ReportedPlayer> implem
     /** Tous les signalements, du plus récent au plus ancien. */
     public List<PlayerReport> newestFirst() {
         return reports.stream().sorted(Comparator.comparing(PlayerReport::getReportedAt).reversed()).toList();
-    }
-
-    public static Problem reportNotFound() {
-        return new Problem(HttpStatus.NOT_FOUND, "urn:joutio:user:reportNotFound", "This report does not exist");
     }
 
     private @Nullable Instant lastReportedAt() {

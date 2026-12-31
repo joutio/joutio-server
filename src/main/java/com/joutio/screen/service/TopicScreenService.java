@@ -16,11 +16,11 @@ import com.joutio.screen.view.LeaderboardRowItem;
 import com.joutio.screen.view.MasteryItem;
 import com.joutio.screen.view.TopicScreen;
 import com.joutio.screen.view.TopicTitleItem;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.entity.TopicMember;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.TopicNotFound;
 import com.joutio.topic.service.QuestionService;
 import com.joutio.topic.service.TopicFollowService;
 import com.joutio.topic.service.TopicService;
@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.jmolecules.ddd.annotation.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -58,7 +57,7 @@ public class TopicScreenService {
 
     public TopicScreen of(PlayerIdentifier me, TopicIdentifier id) {
         Topic topic = topics.find(id).filter(Topic::published)
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:topic:notFound", "This topic does not exist"));
+                .orElseThrow(TopicNotFound::new);
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
         TopicProgress mine = progress.of(me, id).orElse(null);
         List<Game> recent = games.history(me, new GameHistoryFilter(id, null, null, null),

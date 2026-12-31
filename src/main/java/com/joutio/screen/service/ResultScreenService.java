@@ -2,6 +2,7 @@ package com.joutio.screen.service;
 
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.problem.GameProblem.GameNotFound;
 import com.joutio.game.service.GameResultService;
 import com.joutio.game.service.GameService;
 import com.joutio.player.aggregate.Player;
@@ -11,7 +12,6 @@ import com.joutio.progression.aggregate.DuelReward;
 import com.joutio.progression.service.PlayerProgressService;
 import com.joutio.progression.service.TopicProgressService;
 import com.joutio.screen.view.ResultScreen;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import java.util.Map;
 import java.util.function.Function;
@@ -19,7 +19,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 
 /** L'écran de fin d'un duel, pour ses seuls joueurs ; relu quand le duel est compté. */
@@ -37,7 +36,7 @@ public class ResultScreenService {
 
     public ResultScreen of(PlayerIdentifier me, GameIdentifier id) {
         Game game = games.find(id).filter(it -> it.players().contains(me))
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:game:notFound", "Unknown game"));
+                .orElseThrow(GameNotFound::new);
         PlayerIdentifier opponent = game.players().stream().filter(it -> !it.equals(me)).findFirst().orElseThrow();
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
         return ResultScreen.of(game, me, results.present(id, opponent), duelPlayers.cards(game.players()), language, counted(me, opponent, game));

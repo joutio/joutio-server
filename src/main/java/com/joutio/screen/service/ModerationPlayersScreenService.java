@@ -4,14 +4,15 @@ import com.joutio.identity.aggregate.Account;
 import com.joutio.identity.entity.Premium;
 import com.joutio.identity.entity.Suspension;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.AccountProblem.AccountNotFound;
 import com.joutio.identity.service.AccountService;
 import com.joutio.identity.valueobject.AccountFilter;
 import com.joutio.identity.valueobject.AccountReports;
 import com.joutio.identity.valueobject.AccountStatus;
-import com.joutio.moderation.aggregate.ReportedPlayer;
 import com.joutio.moderation.entity.PlayerReport;
 import com.joutio.moderation.identifier.PlayerReportIdentifier;
 import com.joutio.moderation.identifier.ReportedPlayerIdentifier;
+import com.joutio.moderation.problem.ReportedPlayerProblem.PlayerReportNotFound;
 import com.joutio.moderation.service.PlayerReportService;
 import com.joutio.moderation.valueobject.PlayerReportReason;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -28,7 +29,6 @@ import com.joutio.screen.view.StaffPlayerSort;
 import com.joutio.screen.view.UserPremium;
 import com.joutio.screen.view.UserReport;
 import com.joutio.screen.view.UserSuspension;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.SearchResponse;
 import java.time.Clock;
 import java.time.Instant;
@@ -46,7 +46,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Modération › Joueurs : tous les joueurs, le dossier de l'un d'eux et ses signalements. */
@@ -82,12 +81,12 @@ public class ModerationPlayersScreenService {
 
     /** Un signalement effacé, avec son auteur ou sa cible, n'existe plus. */
     public StaffPlayerScreen reported(PlayerIdentifier me, PlayerReportIdentifier report) {
-        return player(me, reports.target(report).orElseThrow(ReportedPlayer::reportNotFound));
+        return player(me, reports.target(report).orElseThrow(PlayerReportNotFound::new));
     }
 
     public StaffPlayerScreen player(PlayerIdentifier me, PlayerIdentifier id) {
         Account account = accounts.findAny(new AccountIdentifier(id.id()))
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:user:notFound", "This account does not exist"));
+                .orElseThrow(AccountNotFound::new);
         Instant now = clock.instant();
         Page<PlayerReport> latest = reports.reports(id, false, null, PageRequest.of(0, LATEST_REPORTS));
         return new StaffPlayerScreen(AdminUser.of(account, now),

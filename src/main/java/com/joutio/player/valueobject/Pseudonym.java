@@ -1,12 +1,11 @@
 package com.joutio.player.valueobject;
 
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.player.problem.PlayerProblem.InvalidPseudonym;
 import java.nio.charset.StandardCharsets;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import org.jmolecules.ddd.types.ValueObject;
-import org.springframework.http.HttpStatus;
 
 /** 3 à 20 lettres, chiffres ou tirets bas, une lettre d'abord. Unique sans tenir compte des majuscules. */
 public record Pseudonym(String pseudonym) implements ValueObject {
@@ -22,8 +21,7 @@ public record Pseudonym(String pseudonym) implements ValueObject {
 
     public Pseudonym {
         if (!valid(pseudonym)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:profile:pseudonymInvalid",
-                    "The pseudonym must be 3 to 20 characters: letters, digits or underscore, starting with a letter");
+            throw new InvalidPseudonym();
         }
     }
 

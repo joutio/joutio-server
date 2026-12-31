@@ -10,34 +10,22 @@ import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.matchmaking.valueobject.MatchmakingStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.TopicCategory;
 import com.joutio.topic.valueobject.TopicName;
 import com.joutio.topic.valueobject.TopicTitle;
-import jakarta.persistence.ElementCollection;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.MapKeyColumn;
-import jakarta.persistence.MapKeyEnumerated;
-import jakarta.persistence.Version;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Stream;
+import jakarta.persistence.*;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
 
 /**
  * Un joueur cherche un adversaire sur un sujet, pendant dix secondes. La recherche est créée en préparation, puis démarrée

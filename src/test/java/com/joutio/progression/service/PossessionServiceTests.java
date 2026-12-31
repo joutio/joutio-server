@@ -26,7 +26,7 @@ import com.joutio.progression.valueobject.BadgeTier;
 import com.joutio.progression.valueobject.DuelFact;
 import com.joutio.progression.valueobject.DuelOutcome;
 import com.joutio.progression.valueobject.TopicTally;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.topic.identifier.TopicIdentifier;
 import java.time.Instant;
 import java.time.LocalDate;

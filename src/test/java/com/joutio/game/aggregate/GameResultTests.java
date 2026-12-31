@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

@@ -12,12 +12,13 @@ import com.joutio.identity.event.AccountEvent.AccountRegistered;
 import com.joutio.media.service.MediaService;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.player.problem.PlayerProblem.ProfileNotFound;
+import com.joutio.player.problem.PlayerProblem.PseudonymTaken;
 import com.joutio.player.repository.Players;
 import com.joutio.player.valueobject.Banner;
 import com.joutio.player.valueobject.Bio;
 import com.joutio.player.valueobject.Country;
 import com.joutio.player.valueobject.Pseudonym;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import java.util.Collection;
 import java.util.List;
@@ -29,7 +30,6 @@ import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +46,7 @@ public class PlayerService {
     /** Deux joueurs qui prennent le même pseudonyme ensemble : l'index unique refuse le second, qui recommence et le trouve pris. */
     public void updatePseudonym(PlayerIdentifier id, Pseudonym pseudonym) {
         if (taken(pseudonym, id)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:profile:pseudonymTaken", "This pseudonym is already used by another player");
+            throw new PseudonymTaken();
         }
         change(id, player -> player.updatePseudonym(pseudonym));
     }
@@ -153,7 +153,6 @@ public class PlayerService {
     }
 
     private void change(PlayerIdentifier id, UnaryOperator<Player> change) {
-        players.save(change.apply(players.findById(id).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:profile:notFound", "No profile exists for this player"))));
+        players.save(change.apply(players.findById(id).orElseThrow(ProfileNotFound::new)));
     }
 }

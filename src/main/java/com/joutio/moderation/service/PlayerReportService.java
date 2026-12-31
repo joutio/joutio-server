@@ -11,22 +11,26 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
-import com.joutio.shared.exception.Problem;
-import org.springframework.http.HttpStatus;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.problem.GameProblem.GameNotFound;
 import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.GameStatus;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.AccountProblem.AccountNotFound;
 import com.joutio.identity.service.AccountService;
 import com.joutio.moderation.aggregate.ReportedPlayer;
 import com.joutio.moderation.entity.PlayerReport;
 import com.joutio.moderation.identifier.PlayerReportIdentifier;
 import com.joutio.moderation.identifier.ReportedPlayerIdentifier;
+import com.joutio.moderation.problem.ReportedPlayerProblem.PlayerReportNotAllowed;
+import com.joutio.moderation.problem.ReportedPlayerProblem.PlayerReportNotFound;
+import com.joutio.moderation.problem.ReportedPlayerProblem.ReportedPlayerDeleted;
+import com.joutio.moderation.problem.ReportedPlayerProblem.ReportedPlayerProtected;
 import com.joutio.moderation.repository.ReportedPlayers;
 import com.joutio.moderation.valueobject.PlayerReasonCount;
 import com.joutio.moderation.valueobject.PlayerReportReason;
@@ -66,7 +70,7 @@ public class PlayerReportService {
     /** La décision du staff sur un signalement ; {@code thread} désigne le joueur signalé. */
     public void resolve(ReportedPlayerIdentifier thread, PlayerReportIdentifier report, ReportOutcome outcome, @Nullable String note,
                         PlayerIdentifier by) {
-        ReportedPlayer reported = reportedPlayers.findById(thread).orElseThrow(ReportedPlayer::reportNotFound);
+        ReportedPlayer reported = reportedPlayers.findById(thread).orElseThrow(PlayerReportNotFound::new);
         reportedPlayers.save(reported.resolve(report, outcome, by, note, clock.instant()));
     }
 
@@ -138,37 +142,33 @@ public class PlayerReportService {
 
     private void requireReportable(PlayerIdentifier reporter, PlayerIdentifier target) {
         if (target.equals(reporter)) {
-            throw notAllowed("A player cannot report themselves");
+            throw new PlayerReportNotAllowed("A player cannot report themselves");
         }
         if (AccountIdentifier.SYSTEM.id().equals(target.id())) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:user:protectedAccount", "The system account cannot be moderated");
+            throw new ReportedPlayerProtected();
         }
         if (account(target).getDeletedAt() != null) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:userReport:targetDeleted", "The user has deleted their account");
+            throw new ReportedPlayerDeleted();
         }
     }
 
     private Account account(PlayerIdentifier player) {
         return accounts.findAny(new AccountIdentifier(player.id()))
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:user:notFound", "This account does not exist"));
+                .orElseThrow(AccountNotFound::new);
     }
 
     private void requireOpponents(GameIdentifier id, PlayerIdentifier reporter, PlayerIdentifier target) {
         Game game = games.find(id)
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:game:notFound", "Cette partie n'existe pas"));
+                .orElseThrow(GameNotFound::new);
         if (game.getStatus() != GameStatus.FINISHED) {
-            throw notAllowed("The game is not finished");
+            throw new PlayerReportNotAllowed("The game is not finished");
         }
         if (!game.players().contains(reporter) || !game.players().contains(target)) {
-            throw notAllowed("The reported player was not the opponent in this game");
+            throw new PlayerReportNotAllowed("The reported player was not the opponent in this game");
         }
     }
 
     private static Set<ReportStatus> statuses(boolean closed) {
         return closed ? EnumSet.complementOf(EnumSet.of(ReportStatus.OPEN)) : EnumSet.of(ReportStatus.OPEN);
-    }
-
-    private static Problem notAllowed(String detail) {
-        return new Problem(HttpStatus.FORBIDDEN, "urn:joutio:user:reportNotAllowed", detail);
     }
 }

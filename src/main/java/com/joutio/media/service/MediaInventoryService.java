@@ -4,6 +4,9 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.media.aggregate.MediaAsset;
 import com.joutio.media.event.MediaEvent.MediaObjectDeleted;
 import com.joutio.media.event.MediaEvent.MediaPurged;
+import com.joutio.media.problem.MediaAssetProblem.MediaObjectNotFound;
+import com.joutio.media.problem.MediaAssetProblem.MediaObjectReferenced;
+import com.joutio.media.problem.MediaAssetProblem.ObjectKeyMissing;
 import com.joutio.media.spi.ImageTrace;
 import com.joutio.media.spi.ImageUsage;
 import com.joutio.media.valueobject.AdminMediaDeleteResult;
@@ -16,7 +19,7 @@ import com.joutio.media.valueobject.MediaInventory;
 import com.joutio.media.valueobject.MediaOrigin;
 import com.joutio.media.valueobject.StoredObject;
 import com.joutio.media.valueobject.StoredPage;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -36,7 +39,6 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.moments.DayHasPassed;
 import org.springframework.scheduling.annotation.Async;
 
@@ -76,8 +78,7 @@ public class MediaInventoryService {
         StoredObject stored = storage.list(key, null, 1).objects().stream()
                 .filter(object -> object.key().equals(key))
                 .findFirst()
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:media:objectNotFound",
-                        "No stored object matches this key", Map.of("objectKey", key)));
+                .orElseThrow(() -> new MediaObjectNotFound(key));
         return described(List.of(stored), Map.of(key, media.stored(List.of(key)))).getFirst();
     }
 
@@ -117,19 +118,17 @@ public class MediaInventoryService {
     /** Un objet encore affiché n'est supprimé qu'avec {@code force} ; ses lignes partent avec lui. */
     public AdminMediaDeleteResult deleteObject(String key, boolean force) {
         if (key.isBlank()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:media:invalidAdminRequest", "The object key is required");
+            throw new ObjectKeyMissing();
         }
         List<MediaAsset> rows = media.stored(List.of(key));
         boolean exists = storage.exists(key);
         if (rows.isEmpty() && !exists) {
-            throw new Problem(HttpStatus.NOT_FOUND, "urn:joutio:media:objectNotFound", "No stored object or asset matches this key",
-                    Map.of("objectKey", key));
+            throw new MediaObjectNotFound(key);
         }
         String url = storage.urlOf(key);
         long references = references(List.of(new StoredObject(key, 0, Instant.EPOCH))).getOrDefault(url, 0L);
         if (references > 0 && !force) {
-            throw new Problem(HttpStatus.CONFLICT, "urn:joutio:media:referenced",
-                    "The object is still referenced; use force=true to delete it anyway", Map.of("objectKey", key, "references", references));
+            throw new MediaObjectReferenced(key, references);
         }
         if (exists) {
             storage.delete(key);

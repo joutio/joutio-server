@@ -1,5 +1,6 @@
 package com.joutio.moderation.valueobject;
 
+import com.joutio.moderation.problem.ReportedQuestionProblem.InvalidQuestionReport;
 import org.jmolecules.ddd.types.ValueObject;
 import org.jspecify.annotations.Nullable;
 
@@ -11,7 +12,7 @@ public record ReportComment(String text) implements ValueObject {
     public ReportComment {
         text = text.strip();
         if (text.length() > MAX_LENGTH) {
-            throw QuestionReportReasons.invalid("A report comment must not exceed " + MAX_LENGTH + " characters");
+            throw new InvalidQuestionReport("A report comment must not exceed " + MAX_LENGTH + " characters");
         }
     }
 

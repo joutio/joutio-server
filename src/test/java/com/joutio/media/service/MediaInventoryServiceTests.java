@@ -19,11 +19,11 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.media.Images;
 import com.joutio.media.MinioTestcontainersConfiguration;
 import com.joutio.media.event.MediaEvent.MediaPurged;
+import com.joutio.media.problem.MediaAssetProblem.StorageUnavailable;
 import com.joutio.media.spi.ImageTrace;
 import com.joutio.media.spi.ImageUsage;
 import com.joutio.media.valueobject.AdminMediaStats;
 import com.joutio.media.valueobject.UploadedMedia;
-import com.joutio.shared.exception.Problem;
 import java.awt.Color;
 import java.time.Clock;
 import java.time.Duration;
@@ -37,7 +37,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.moments.support.TimeMachine;
 import org.springframework.modulith.test.ApplicationModuleTest;
@@ -237,7 +236,7 @@ class MediaInventoryServiceTests {
     void aStorageFailureWaitsForTheNextDay() {
         String orphan = object("uploads/orphan.jpg");
         anHourLater();
-        doThrow(new Problem(HttpStatus.SERVICE_UNAVAILABLE, "urn:joutio:media:storageUnavailable", "down")).doCallRealMethod()
+        doThrow(new StorageUnavailable("down")).doCallRealMethod()
                 .when(storage).list(any(), any(), anyInt());
         time.shiftBy(Duration.ofDays(1));
         verify(storage, timeout(5000)).list(any(), any(), anyInt());

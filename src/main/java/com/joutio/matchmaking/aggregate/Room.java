@@ -13,12 +13,17 @@ import com.joutio.matchmaking.event.RoomEvent.RoomFailed;
 import com.joutio.matchmaking.event.RoomEvent.RoomLeft;
 import com.joutio.matchmaking.event.RoomEvent.RoomReminded;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.problem.RoomProblem.PlayerNotInRoom;
+import com.joutio.matchmaking.problem.RoomProblem.PlayerNotInvited;
+import com.joutio.matchmaking.problem.RoomProblem.RoomAlreadyFull;
+import com.joutio.matchmaking.problem.RoomProblem.RoomReminderCooldown;
+import com.joutio.matchmaking.problem.RoomProblem.RoomReminderNotAllowed;
+import com.joutio.matchmaking.problem.RoomProblem.RoomReminderUnavailable;
 import com.joutio.matchmaking.valueobject.RoomFailureReason;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
 import com.joutio.matchmaking.valueobject.RoomStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
@@ -45,7 +50,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Le salon où deux joueurs s'attendent. La partie démarre dès qu'ils y sont tous les deux. */
 @Getter
@@ -144,16 +148,16 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
             return this;
         }
         if (!present(caller)) {
-            throw refusal(HttpStatus.FORBIDDEN, "reminderNotAllowed", "Ce joueur ne peut pas relancer cette salle", Map.of("playerId", caller.id()));
+            throw new RoomReminderNotAllowed(caller);
         }
         boolean first = initiator.pointsTo(caller);
         Association<Player, PlayerIdentifier> called = first ? second : initiator;
         if (called == null || present(called.getId())) {
-            throw refusal(HttpStatus.BAD_REQUEST, "reminderUnavailable", "Aucun adversaire absent à relancer", Map.of());
+            throw new RoomReminderUnavailable();
         }
         Instant remindableAt = remindableAt(caller);
         if (remindableAt != null && now.isBefore(remindableAt)) {
-            throw refusal(HttpStatus.BAD_REQUEST, "reminderCooldown", "Prochaine relance possible à " + remindableAt, Map.of("remindableAt", remindableAt));
+            throw new RoomReminderCooldown(remindableAt);
         }
         if (first) {
             initiatorCalledAt = now;
@@ -168,7 +172,7 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
     public Room cancel(PlayerIdentifier player, Instant now) {
         boolean allowed = origin == RoomOrigin.MATCHMAKING ? players().contains(player) : initiator.pointsTo(player);
         if (waiting() && !allowed) {
-            throw refusal(HttpStatus.BAD_REQUEST, "playerNotInRoom", "Ce joueur ne peut pas annuler cette salle", Map.of("playerId", player.id()));
+            throw new PlayerNotInRoom(player);
         }
         return cancel(now);
     }
@@ -231,17 +235,13 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
     private void requireSeat(PlayerIdentifier player) {
         if (!initiator.pointsTo(player) && (second == null || !second.pointsTo(player))) {
             throw origin == RoomOrigin.SHARED
-                    ? refusal(HttpStatus.BAD_REQUEST, "alreadyFull", "Cette salle a déjà un second participant", Map.of("playerId", player.id()))
-                    : refusal(HttpStatus.FORBIDDEN, "notInvited", "Ce joueur n'est pas l'invité de cette salle", Map.of("playerId", player.id()));
+                    ? new RoomAlreadyFull(player)
+                    : new PlayerNotInvited(player);
         }
     }
 
     private void end(RoomStatus status, Instant now) {
         this.status = status;
         this.endedAt = now;
-    }
-
-    private static Problem refusal(HttpStatus status, String code, String detail, Map<String, Object> context) {
-        return new Problem(status, "urn:joutio:room:" + code, detail, context);
     }
 }

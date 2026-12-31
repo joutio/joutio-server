@@ -2,13 +2,13 @@ package com.joutio.identity.service;
 
 import com.joutio.identity.aggregate.Account;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.OneTimeCodeProblem.InvalidDeletionCode;
+import com.joutio.identity.problem.OneTimeCodeProblem.InvalidLoginCode;
 import com.joutio.identity.valueobject.CodePurpose;
 import com.joutio.identity.valueobject.Email;
-import com.joutio.shared.exception.Problem;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.client.RestClientException;
 
 /** Ce qu'on confirme par un code reçu par e-mail : se connecter, supprimer son compte. Sans transaction autour de l'envoi. */
@@ -32,7 +32,7 @@ public class EmailCodeService {
     /** Le compte de cette adresse, créé à la première connexion. */
     public AccountIdentifier signIn(Email email, String code) {
         if (!codes.redeem(email, CodePurpose.SIGN_IN, code)) {
-            throw new Problem(HttpStatus.UNAUTHORIZED, "urn:joutio:auth:invalidLoginCode", "This code is wrong, expired or already used");
+            throw new InvalidLoginCode();
         }
         return accounts.enter(email, null);
     }
@@ -44,7 +44,7 @@ public class EmailCodeService {
     public void delete(AccountIdentifier account, String code) {
         accounts.find(account).ifPresent(it -> {
             if (!codes.redeem(it.getEmail(), CodePurpose.ACCOUNT_DELETION, code)) {
-                throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:account:invalidDeletionCode", "This code is wrong, expired or already used");
+                throw new InvalidDeletionCode();
             }
             accounts.delete(account);
         });

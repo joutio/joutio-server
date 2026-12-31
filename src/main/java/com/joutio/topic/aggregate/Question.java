@@ -2,7 +2,6 @@ package com.joutio.topic.aggregate;
 
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.event.QuestionEvent;
 import com.joutio.topic.event.QuestionEvent.QuestionApproved;
@@ -20,6 +19,10 @@ import com.joutio.topic.event.QuestionEvent.QuestionResubmitted;
 import com.joutio.topic.event.QuestionEvent.QuestionSuspended;
 import com.joutio.topic.identifier.QuestionIdentifier;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.QuestionProblem.QuestionAlreadyApproved;
+import com.joutio.topic.problem.QuestionProblem.QuestionAlreadyRejected;
+import com.joutio.topic.problem.QuestionProblem.QuestionNotFound;
+import com.joutio.topic.problem.TopicProblem.NotTopicOwner;
 import com.joutio.topic.valueobject.Choice;
 import com.joutio.topic.valueobject.CreatorStanding;
 import com.joutio.topic.valueobject.Difficulty;
@@ -43,7 +46,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.http.HttpStatus;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
@@ -118,7 +120,7 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
     /** La proposition d'un membre de l'équipe, qui occupe une place du sujet. */
     public Question submit(Requester by, Topic topic, CreatorStanding standing, long counted) {
         if (!topic.readableBy(by)) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
         topic.requireRoomForAQuestion(by, standing, counted);
         registerEvent(new QuestionCreated(id, this.topic.getId()));
@@ -161,10 +163,10 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
     public Question approve(Requester by, Topic topic, Instant now) {
         requireManager(by, topic);
         if (status == QuestionStatus.ARCHIVED) {
-            throw notFound();
+            throw new QuestionNotFound();
         }
         if (status == QuestionStatus.APPROVED) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:question:alreadyApproved", "This question is already approved");
+            throw new QuestionAlreadyApproved();
         }
         leaveStatus();
         status = QuestionStatus.APPROVED;
@@ -174,7 +176,7 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
     public Question reject(Requester by, Topic topic, String reason, Instant now) {
         requireManager(by, topic);
         if (status == QuestionStatus.REJECTED) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:question:alreadyRejected", "This question is already rejected");
+            throw new QuestionAlreadyRejected();
         }
         boolean approved = status == QuestionStatus.APPROVED;
         leaveStatus();
@@ -197,7 +199,7 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
 
     public Question suspend(Requester by, SuspensionReason reason, @Nullable String note, Instant now) {
         if (!by.staff()) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
         if (status != QuestionStatus.APPROVED) {
             return this;
@@ -297,7 +299,7 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
     /** La fiche d'une question est ouverte à son auteur, tant qu'il est de l'équipe, et à qui gère le sujet. */
     public void requireReadable(Requester by, Topic topic) {
         if (!topic.managedBy(by) && !(topic.readableBy(by) && creator.pointsTo(by.player()))) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
     }
 
@@ -367,10 +369,6 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
         return this;
     }
 
-    public static Problem notFound() {
-        return new Problem(HttpStatus.NOT_FOUND, "urn:joutio:question:notFound", "This question does not exist");
-    }
-
     private boolean editableBy(Requester by, Topic topic) {
         return topic.managedBy(by) || topic.readableBy(by) && creator.pointsTo(by.player())
                 && (status == QuestionStatus.PENDING || status == QuestionStatus.REJECTED);
@@ -378,13 +376,13 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
 
     private void requireEditor(Requester by, Topic topic) {
         if (!editableBy(by, topic)) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
     }
 
     private void requireManager(Requester by, Topic topic) {
         if (!topic.managedBy(by)) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
     }
 
@@ -418,9 +416,5 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
         searchText = wordings.values().stream().map(it -> SearchText.of(it.text())).collect(Collectors.joining(" "));
         textFr = wordings.containsKey(Language.FR) ? SearchText.of(wordings.get(Language.FR).text()) : null;
         translated = wordings.containsKey(Language.EN);
-    }
-
-    private static Problem notOwner() {
-        return new Problem(HttpStatus.FORBIDDEN, "urn:joutio:topic:notOwner", "The player's role in the topic team does not allow this action");
     }
 }

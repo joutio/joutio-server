@@ -7,11 +7,11 @@ import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import org.jspecify.annotations.Nullable;
-import com.joutio.shared.exception.Problem;
-import org.springframework.http.HttpStatus;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.moderation.aggregate.ContentNotice;
 import com.joutio.moderation.identifier.ContentNoticeIdentifier;
+import com.joutio.moderation.problem.ContentNoticeProblem.ContentNoticeNotFound;
+import com.joutio.moderation.problem.ContentNoticeProblem.TooManyContentNotices;
 import com.joutio.moderation.repository.ContentNotices;
 import com.joutio.moderation.service.ReportThrottleService.Sender;
 import com.joutio.moderation.valueobject.NoticeCategory;
@@ -51,20 +51,19 @@ public class ContentNoticeService {
             return notice.getId();
         }
         if (!throttle.admits(new Sender(FORM, address))) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:notice:tooMany",
-                    "Too many notices from this address. Try again later or write to contacts@joutio.com");
+            throw new TooManyContentNotices();
         }
         return notices.save(notice).getId();
     }
 
     public ContentNotice decide(ContentNoticeIdentifier id, NoticeDecision decision, String reason, PlayerIdentifier by) {
-        ContentNotice notice = notices.findById(id).orElseThrow(ContentNotice::notFound);
+        ContentNotice notice = notices.findById(id).orElseThrow(ContentNoticeNotFound::new);
         return notices.save(notice.decide(decision, reason, by, clock.instant()));
     }
 
     @Transactional(readOnly = true)
     public ContentNotice notice(ContentNoticeIdentifier id) {
-        return notices.findById(id).orElseThrow(ContentNotice::notFound);
+        return notices.findById(id).orElseThrow(ContentNoticeNotFound::new);
     }
 
     /** Une page des notifications décidées, ou de celles qui attendent, d'un seul sujet s'il est donné ; par date de décision ou de réception. */

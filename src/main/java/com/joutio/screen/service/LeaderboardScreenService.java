@@ -12,11 +12,11 @@ import com.joutio.screen.view.LeaderboardRowItem;
 import com.joutio.screen.view.LeaderboardScreen;
 import com.joutio.screen.view.PlayerCard;
 import com.joutio.screen.view.TopicItem;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.shared.valueobject.SearchResponse;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.TopicNotFound;
 import com.joutio.topic.service.TopicService;
 import java.time.Clock;
 import java.time.YearMonth;
@@ -31,7 +31,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.jmolecules.ddd.annotation.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -53,7 +52,7 @@ public class LeaderboardScreenService {
     public LeaderboardScreen of(PlayerIdentifier me, TopicIdentifier id, LeaderboardScreen.Period period, @Nullable YearMonth asked,
                                 LeaderboardScope scope, int page, int size) {
         Topic topic = topics.find(id)
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:topic:notFound", "This topic does not exist"));
+                .orElseThrow(TopicNotFound::new);
         Optional<Player> reader = players.find(me);
         YearMonth month = null;
         if (period == LeaderboardScreen.Period.MONTHLY) {

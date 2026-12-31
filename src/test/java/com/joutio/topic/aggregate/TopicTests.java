@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.entity.TopicMember;
 import com.joutio.topic.event.TopicEvent.TopicBannerUpdated;

@@ -8,7 +8,6 @@ import com.joutio.topic.event.QuestionReportsCounted;
 import java.util.Optional;
 import java.util.function.Function;
 import org.springframework.modulith.events.ApplicationModuleListener;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Question;
 import com.joutio.topic.aggregate.Topic;
@@ -22,6 +21,9 @@ import com.joutio.topic.event.QuestionEvent.QuestionSuspended;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.QuestionIdentifier;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.QuestionProblem.QuestionNotFound;
+import com.joutio.topic.problem.TopicProblem.TopicNotFound;
+import com.joutio.topic.problem.TopicProblem.TopicUnavailable;
 import com.joutio.topic.repository.Questions;
 import com.joutio.topic.repository.Questions.TopicCount;
 import com.joutio.topic.repository.Topics;
@@ -57,7 +59,6 @@ import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.springframework.http.HttpStatus;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,7 +79,7 @@ public class QuestionService {
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public QuestionIdentifier create(TopicIdentifier topic, PlayerIdentifier me, Map<Language, Wording> wordings, Choice correct,
                                      @Nullable String imageUrl) {
-        Topic target = topics.findById(topic).orElseThrow(TopicService::notFound);
+        Topic target = topics.findById(topic).orElseThrow(TopicNotFound::new);
         QuestionIdentifier id = new QuestionIdentifier(UUID.randomUUID());
         Question question = new Question(id, topic, me, wordings, correct, imageUrl, clock.instant());
         questions.save(question.submit(creators.requester(me), target, standing(target), counted(topic)));
@@ -138,7 +139,7 @@ public class QuestionService {
      */
     @Transactional(readOnly = true)
     public Page<Question> workshop(PlayerIdentifier me, QuestionFilter filter, Pageable page) {
-        Topic topic = topics.findById(Objects.requireNonNull(filter.topic())).orElseThrow(TopicService::notFound);
+        Topic topic = topics.findById(Objects.requireNonNull(filter.topic())).orElseThrow(TopicNotFound::new);
         Requester by = creators.requester(me);
         topic.requireReadable(by);
         QuestionFilter seen = topic.managedBy(by) ? filter : filter.writtenBy(me);
@@ -150,7 +151,7 @@ public class QuestionService {
     public Question editor(TopicIdentifier topic, QuestionIdentifier id, PlayerIdentifier me) {
         Question question = require(id);
         if (!question.getTopic().pointsTo(topic)) {
-            throw Question.notFound();
+            throw new QuestionNotFound();
         }
         question.requireReadable(creators.requester(me), topicOf(question));
         Hibernate.initialize(question.getWordings());
@@ -248,7 +249,7 @@ public class QuestionService {
     @Transactional(readOnly = true)
     public List<Question> draw(TopicIdentifier topic, Collection<Language> languages, Difficulty target, Collection<QuestionIdentifier> played) {
         if (topics.findById(topic).filter(Topic::published).isEmpty()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:unavailable", "This topic cannot be played");
+            throw new TopicUnavailable();
         }
         List<Question> candidates = new ArrayList<>(approved(topic).filter(it -> it.covers(languages)).toList());
         Collections.shuffle(candidates);
@@ -330,11 +331,11 @@ public class QuestionService {
     }
 
     private Question require(QuestionIdentifier id) {
-        return questions.findById(id).orElseThrow(Question::notFound);
+        return questions.findById(id).orElseThrow(QuestionNotFound::new);
     }
 
     private Topic topicOf(Question question) {
-        return topics.findById(question.getTopic().getId()).orElseThrow(TopicService::notFound);
+        return topics.findById(question.getTopic().getId()).orElseThrow(TopicNotFound::new);
     }
 
     private CreatorStanding standing(Topic topic) {

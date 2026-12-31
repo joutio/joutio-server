@@ -5,21 +5,22 @@ import com.joutio.identity.aggregate.SignIn;
 import com.joutio.identity.configuration.IdentityProperties;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.identifier.SignInIdentifier;
+import com.joutio.identity.problem.AccountProblem.AccountAlreadyDeleted;
+import com.joutio.identity.problem.SignInProblem.SignInNotFound;
+import com.joutio.identity.problem.SignInProblem.SignInSuspended;
+import com.joutio.identity.problem.SignInProblem.TermsVersionOutdated;
 import com.joutio.identity.repository.SignIns;
 import com.joutio.identity.valueobject.RequiredAction;
 import com.joutio.identity.valueobject.SignInChannel;
 import com.joutio.identity.valueobject.SignInStep;
 import com.joutio.identity.valueobject.TermsVersion;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.moments.DayHasPassed;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,8 +56,7 @@ public class SignInService {
     public SignInStep acceptTerms(SignInIdentifier id, SignInChannel channel, TermsVersion version) {
         SignIn signIn = open(id, channel);
         if (!version.equals(inForce())) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:identity:termsVersionOutdated", "Newer terms are in force",
-                    Map.of("termsVersion", identity.termsVersion()));
+            throw new TermsVersionOutdated(identity.termsVersion());
         }
         accounts.acceptTerms(signIn.getAccount().getId(), version);
         return next(signIn);
@@ -90,8 +90,7 @@ public class SignInService {
     }
 
     private SignIn open(SignInIdentifier id, SignInChannel channel) {
-        return signIns.findById(id).filter(it -> it.open(channel, clock.instant())).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:identity:signInNotFound", "This sign-in has expired or does not exist"));
+        return signIns.findById(id).filter(it -> it.open(channel, clock.instant())).orElseThrow(SignInNotFound::new);
     }
 
     private List<RequiredAction> missing(Account account) {
@@ -104,13 +103,9 @@ public class SignInService {
 
     /** Le compte du système joue et signe, mais personne ne se connecte avec. */
     private Account admitted(AccountIdentifier id) {
-        Account account = accounts.find(id).filter(it -> !id.equals(AccountIdentifier.SYSTEM)).orElseThrow(() ->
-                new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:identity:userDeleted", "This account no longer exists"));
+        Account account = accounts.find(id).filter(it -> !id.equals(AccountIdentifier.SYSTEM)).orElseThrow(AccountAlreadyDeleted::new);
         account.suspension(clock.instant()).ifPresent(suspension -> {
-            Problem refusal = new Problem(HttpStatus.FORBIDDEN, "urn:joutio:identity:accountSuspended", "This account is suspended");
-            refusal.getBody().setProperty("suspendedUntil", suspension.getUntil());
-            refusal.getBody().setProperty("suspensionReason", suspension.getReason());
-            throw refusal;
+            throw new SignInSuspended(suspension);
         });
         return account;
     }

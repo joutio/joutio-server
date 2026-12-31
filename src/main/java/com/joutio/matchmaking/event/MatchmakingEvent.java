@@ -16,8 +16,7 @@ public sealed interface MatchmakingEvent extends DomainEvent {
     Instant startedAt();
 
     /** La recherche court de {@code startedAt} à {@code deadlineAt} : sa durée se lit là, nulle part ailleurs. */
-    record MatchmakingSearchStarted(MatchmakingIdentifier matchmaking, PlayerIdentifier player, Instant startedAt, Instant deadlineAt)
-            implements MatchmakingEvent {}
+    record MatchmakingSearchStarted(MatchmakingIdentifier matchmaking, PlayerIdentifier player, Instant startedAt, Instant deadlineAt) implements MatchmakingEvent {}
 
     record MatchmakingMatched(MatchmakingIdentifier matchmaking, PlayerIdentifier player, Instant startedAt, RoomIdentifier room) implements MatchmakingEvent {}
 

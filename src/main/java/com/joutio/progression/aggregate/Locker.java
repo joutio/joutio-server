@@ -1,5 +1,6 @@
 package com.joutio.progression.aggregate;
 
+import com.joutio.identity.problem.AccountProblem.PremiumRequired;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.event.LockerEvent.PlayerAvatarTakenOff;
@@ -7,11 +8,12 @@ import com.joutio.progression.event.LockerEvent.PlayerAvatarWorn;
 import com.joutio.progression.event.LockerEvent.PlayerTitleTakenOff;
 import com.joutio.progression.event.LockerEvent.PlayerTitleWorn;
 import com.joutio.progression.identifier.LockerIdentifier;
+import com.joutio.progression.problem.LockerProblem.ArticleLocked;
+import com.joutio.progression.problem.LockerProblem.TitleNotEarned;
 import com.joutio.progression.valueobject.Article;
 import com.joutio.progression.valueobject.Avatar;
 import com.joutio.progression.valueobject.AvatarStyle;
 import com.joutio.progression.valueobject.WornTitle;
-import com.joutio.shared.exception.Problem;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.TitleTier;
@@ -35,7 +37,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /**
  * Ce que porte un joueur, avatar et titre. On ne choisit que ce qui est permis à cet instant ; ce qui est déjà porté le reste
@@ -71,10 +72,8 @@ public class Locker extends AbstractAggregateRoot<Locker> implements AggregateRo
         switch (next.style().state(premium, owned)) {
             case AVAILABLE -> {
             }
-            case REWARD_LOCKED -> throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:authorization:articleLocked",
-                    "This article is unlocked by a reward or Premium");
-            case PREMIUM_LOCKED -> throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:authorization:premiumRequired",
-                    "This feature is reserved for Premium accounts");
+            case REWARD_LOCKED -> throw new ArticleLocked();
+            case PREMIUM_LOCKED -> throw new PremiumRequired("This feature is reserved for Premium accounts");
         }
         avatarStyle = next.style();
         traits.clear();
@@ -99,8 +98,7 @@ public class Locker extends AbstractAggregateRoot<Locker> implements AggregateRo
         }
         if (!reached.contains(next.tier())) {
             String highest = reached.stream().max(Comparator.naturalOrder()).map(TitleTier::name).orElse("NONE");
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:profile:titleNotEarned", "The title has not been unlocked",
-                    Map.of("reachedGrade", highest));
+            throw new TitleNotEarned(highest);
         }
         titleTopic = Association.forId(next.topic());
         titleTier = next.tier();

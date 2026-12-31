@@ -12,6 +12,11 @@ import com.joutio.game.event.GameEvent.QuestionRevealed;
 import com.joutio.game.event.GameEvent.RoundClosed;
 import com.joutio.game.event.GameEvent.RoundStarted;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.problem.GameProblem.AnswerAfterDeadline;
+import com.joutio.game.problem.GameProblem.GameNotInProgress;
+import com.joutio.game.problem.GameProblem.NotEnoughQuestions;
+import com.joutio.game.problem.GameProblem.ParticipantNotInGame;
+import com.joutio.game.problem.GameProblem.RoundMismatch;
 import com.joutio.game.valueobject.BotDifficulty;
 import com.joutio.game.valueobject.CancelReason;
 import com.joutio.topic.valueobject.Choice;
@@ -38,7 +43,6 @@ import com.joutio.topic.aggregate.Question;
 import com.joutio.game.valueobject.Seat;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import jakarta.persistence.EnumType;
@@ -60,7 +64,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Une partie garde ce qui a été joué : son sujet et ses questions tels qu'ils étaient à son début. Elle n'a qu'une horloge, {@code nextStepAt} : la prochaine chose à faire et son heure se lisent dans son état. */
 @Getter
@@ -106,7 +109,7 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
 
     public Game(PlayedTopic played, Opponents opponents, List<Question> questions, RandomGenerator random, Instant now) {
         if (questions.size() != Round.LAST) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:notEnoughQuestions", questions.size() + " questions au lieu de " + Round.LAST);
+            throw new NotEnoughQuestions(questions.size(), Round.LAST);
         }
         this.id = new GameIdentifier(UUID.randomUUID());
         this.topic = Association.forId(played.topicId());
@@ -169,14 +172,14 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
         Seat seat = seatOf(player);
         Round round = rounds.get(number - 1);
         if (round.missed(seat)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:answerAfterDeadline", "La réponse à la manche " + number + " est arrivée trop tard");
+            throw new AnswerAfterDeadline(number);
         }
         if (round.answered(seat)) {
             return this;
         }
         requireInProgress();
         if (number != currentRound) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:roundMismatch", "La manche en cours est la " + currentRound);
+            throw new RoundMismatch(currentRound);
         }
         round.answer(seat, choice, clientElapsedMs, now);
         return answered(round, player, now);
@@ -327,7 +330,7 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
         if (second.pointsTo(player)) {
             return Seat.SECOND;
         }
-        throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:participantNotInGame", "Ce joueur ne joue pas cette partie");
+        throw new ParticipantNotInGame();
     }
 
     public List<PlayerIdentifier> players() {
@@ -336,7 +339,7 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
 
     private void requireInProgress() {
         if (status != GameStatus.IN_PROGRESS) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:notInProgress", "La partie est terminée");
+            throw new GameNotInProgress();
         }
     }
 }

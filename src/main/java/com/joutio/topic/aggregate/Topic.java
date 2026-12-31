@@ -1,9 +1,9 @@
 package com.joutio.topic.aggregate;
 
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.AccountProblem.PremiumRequired;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.entity.TopicMember;
 import com.joutio.topic.event.TopicEvent.TopicBannerUpdated;
@@ -23,6 +23,17 @@ import com.joutio.topic.event.TopicEvent.TopicReopened;
 import com.joutio.topic.event.TopicEvent.TopicTitlesUpdated;
 import com.joutio.topic.event.TopicEvent.TopicUnpublished;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.DraftQuotaExceeded;
+import com.joutio.topic.problem.TopicProblem.NotTopicOwner;
+import com.joutio.topic.problem.TopicProblem.QuestionQuotaExceeded;
+import com.joutio.topic.problem.TopicProblem.TooFewApprovedQuestions;
+import com.joutio.topic.problem.TopicProblem.TopicCategoryRequired;
+import com.joutio.topic.problem.TopicProblem.TopicClosedByModeration;
+import com.joutio.topic.problem.TopicProblem.TopicMemberNotFound;
+import com.joutio.topic.problem.TopicProblem.TopicNameRequired;
+import com.joutio.topic.problem.TopicProblem.TopicNotInDraft;
+import com.joutio.topic.problem.TopicProblem.TopicOverQuota;
+import com.joutio.topic.problem.TopicProblem.TopicQuotaExceeded;
 import com.joutio.topic.valueobject.ClosureReason;
 import com.joutio.topic.valueobject.CreatorStanding;
 import com.joutio.topic.valueobject.Requester;
@@ -62,7 +73,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /**
  * Un sujet de questions, rédigé par une équipe. Un brouillon peut n'avoir ni nom ni univers. Il se joue quand il est publié,
@@ -134,11 +144,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
             return this;
         }
         if (!mayDraft(by, drafts)) {
-            throw new Problem(
-                    HttpStatus.TOO_MANY_REQUESTS,
-                    "urn:joutio:topic:draftQuotaExceeded",
-                    "The creator has reached the maximum number of drafts",
-                    Map.of("limit", TopicPlan.of(by.premium()).getMaxDraftTopics(), "premiumLimit", TopicPlan.PREMIUM.getMaxDraftTopics()));
+            throw new DraftQuotaExceeded(TopicPlan.of(by.premium()));
         }
         return this;
     }
@@ -225,20 +231,19 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     public Topic publish(Requester by, CreatorStanding standing, long playable, long counted, Instant now) {
         requireManager(by);
         if (status != TopicStatus.DRAFT) {
-            throw notInDraft();
+            throw new TopicNotInDraft();
         }
         if (closed) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:closed", "This topic was closed by moderation and cannot be published");
+            throw new TopicClosedByModeration();
         }
         if (names.isEmpty()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:nameRequired", "A topic needs a French or English name to be published");
+            throw new TopicNameRequired();
         }
         if (category == null) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:categoryRequired", "A topic needs a category to be published");
+            throw new TopicCategoryRequired();
         }
         if (playable < PLAYABLE) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:question:notEnough", "A topic needs " + PLAYABLE + " approved questions to be published",
-                    Map.of("required", PLAYABLE, "actual", playable));
+            throw new TooFewApprovedQuestions(PLAYABLE, playable);
         }
         if (!by.staff() && !createdBy(system())) {
             requireRoomToPublish(standing, counted);
@@ -260,10 +265,10 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     /** Un brouillon seulement, par son créateur ou le staff. */
     public Topic delete(Requester by) {
         if (!by.staff() && !createdBy(by.player())) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
         if (status != TopicStatus.DRAFT) {
-            throw notInDraft();
+            throw new TopicNotInDraft();
         }
         return erase();
     }
@@ -277,7 +282,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     public Topic addMember(Requester by, PlayerIdentifier player, TeamRole role, boolean memberPremium, Instant now) {
         requireManager(by);
         if (!by.staff() && !by.premium()) {
-            throw premiumRequired("Adding a member needs Premium");
+            throw new PremiumRequired("Adding a member needs Premium");
         }
         requireAssignable(role, memberPremium);
         if (member(player).isPresent()) {
@@ -291,7 +296,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     public Topic changeRole(Requester by, PlayerIdentifier player, TeamRole role, boolean memberPremium, Instant now) {
         requireManager(by);
         TopicMember found = member(player)
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:topic:memberNotFound", "Not a member"));
+                .orElseThrow(TopicMemberNotFound::new);
         if (found.getRole() == TeamRole.CREATOR || found.getRole() == role) {
             return this;
         }
@@ -303,7 +308,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     public Topic removeMember(Requester by, PlayerIdentifier player, Instant now) {
         requireManager(by);
         if (createdBy(player)) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
         return member(player).map(found -> {
             members.remove(found);
@@ -314,7 +319,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     /** Un membre quitte l'équipe de lui-même ; le créateur ne quitte pas son sujet. Ses questions restent. */
     public Topic quit(Requester by, Instant now) {
         if (createdBy(by.player())) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
         return leave(by.player(), now);
     }
@@ -408,7 +413,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
 
     public void requireReadable(Requester by) {
         if (!readableBy(by)) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
     }
 
@@ -443,11 +448,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     /** Hors staff, rien ne se modifie dans un sujet publié gelé. */
     public void requireUnfrozen(Requester by, CreatorStanding standing) {
         if (!by.staff() && frozen(standing)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:overQuota",
-                    "The creator exceeds the free published topics limit: unpublish topics or renew Premium to edit",
-                    Map.of("limit", TopicPlan.FREE.getMaxPublishedTopics(),
-                            "premiumLimit", TopicPlan.PREMIUM.getMaxPublishedTopics(),
-                            "published", standing.publishedTopics()));
+            throw new TopicOverQuota(standing.publishedTopics());
         }
     }
 
@@ -460,8 +461,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
         requireUnfrozen(by, standing);
         int limit = standing.plan().getMaxQuestionsPerTopic();
         if (!by.staff() && !createdBy(system()) && counted >= limit) {
-            throw new Problem(HttpStatus.TOO_MANY_REQUESTS, "urn:joutio:question:quotaExceeded", "The topic has reached the maximum number of questions",
-                    Map.of("limit", limit, "premiumLimit", TopicPlan.PREMIUM.getMaxQuestionsPerTopic()));
+            throw new QuestionQuotaExceeded(limit);
         }
     }
 
@@ -515,7 +515,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
 
     private void requireManager(Requester by) {
         if (!managedBy(by)) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
     }
 
@@ -526,28 +526,26 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
 
     private void requireStaff(Requester by) {
         if (!by.staff()) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
     }
 
     private void requireRoomToPublish(CreatorStanding standing, long counted) {
         TopicPlan plan = standing.plan();
         if (standing.publishedTopics() >= plan.getMaxPublishedTopics()) {
-            throw new Problem(HttpStatus.TOO_MANY_REQUESTS, "urn:joutio:topic:quotaExceeded", "The creator has reached the maximum number of published topics",
-                    Map.of("limit", plan.getMaxPublishedTopics(), "premiumLimit", TopicPlan.PREMIUM.getMaxPublishedTopics()));
+            throw new TopicQuotaExceeded(plan);
         }
         if (counted > plan.getMaxQuestionsPerTopic()) {
-            throw new Problem(HttpStatus.TOO_MANY_REQUESTS, "urn:joutio:question:quotaExceeded", "The topic has too many questions for the creator's plan",
-                    Map.of("limit", plan.getMaxQuestionsPerTopic(), "premiumLimit", TopicPlan.PREMIUM.getMaxQuestionsPerTopic()));
+            throw new QuestionQuotaExceeded(plan.getMaxQuestionsPerTopic());
         }
     }
 
     private void requireAssignable(TeamRole role, boolean memberPremium) {
         if (role == TeamRole.CREATOR) {
-            throw notOwner();
+            throw new NotTopicOwner();
         }
         if (role == TeamRole.ADMIN && !memberPremium) {
-            throw premiumRequired("An administrator needs Premium");
+            throw new PremiumRequired("An administrator needs Premium");
         }
     }
 
@@ -560,17 +558,5 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
 
     private static PlayerIdentifier system() {
         return new PlayerIdentifier(AccountIdentifier.SYSTEM.id());
-    }
-
-    private static Problem notOwner() {
-        return new Problem(HttpStatus.FORBIDDEN, "urn:joutio:topic:notOwner", "The player's role in the topic team does not allow this action");
-    }
-
-    private static Problem notInDraft() {
-        return new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:notInDraft", "The topic must be a draft");
-    }
-
-    private static Problem premiumRequired(String detail) {
-        return new Problem(HttpStatus.FORBIDDEN, "urn:joutio:authorization:premiumRequired", detail);
     }
 }

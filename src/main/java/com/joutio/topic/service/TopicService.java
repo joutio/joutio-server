@@ -4,10 +4,10 @@ import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.media.service.MediaService;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.TopicNotFound;
 import com.joutio.topic.repository.Topics;
 import com.joutio.topic.repository.Topics.Categorized;
 import com.joutio.topic.valueobject.ClosureReason;
@@ -39,7 +39,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Isolation;
@@ -125,7 +124,7 @@ public class TopicService {
     }
 
     public void delete(TopicIdentifier id, PlayerIdentifier me) {
-        Topic topic = topics.findById(id).orElseThrow(TopicService::notFound);
+        Topic topic = topics.findById(id).orElseThrow(TopicNotFound::new);
         topics.delete(topic.delete(requester(me)));
     }
 
@@ -188,7 +187,7 @@ public class TopicService {
     /** Le sujet, pour son atelier : refusé à qui n'est ni de l'équipe ni du staff. */
     @Transactional(readOnly = true)
     public Topic workshop(TopicIdentifier id, PlayerIdentifier me) {
-        Topic topic = topics.findById(id).orElseThrow(TopicService::notFound);
+        Topic topic = topics.findById(id).orElseThrow(TopicNotFound::new);
         topic.requireReadable(requester(me));
         return topic;
     }
@@ -250,16 +249,12 @@ public class TopicService {
     }
 
     private Topic require(TopicIdentifier id) {
-        return topics.findForChangeById(id).orElseThrow(TopicService::notFound);
+        return topics.findForChangeById(id).orElseThrow(TopicNotFound::new);
     }
 
     private void edit(TopicIdentifier id, PlayerIdentifier me, BiFunction<Topic, Requester, Topic> change) {
         Requester by = requester(me);
         topics.save(change.apply(require(id), by));
-    }
-
-    static Problem notFound() {
-        return new Problem(HttpStatus.NOT_FOUND, "urn:joutio:topic:notFound", "This topic does not exist");
     }
 
 }

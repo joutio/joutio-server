@@ -2,6 +2,7 @@ package com.joutio.screen.service;
 
 import com.joutio.identity.aggregate.Account;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.AccountProblem.AccountNotFound;
 import com.joutio.identity.service.AccountService;
 import com.joutio.notification.service.NotificationPreferencesService;
 import com.joutio.player.aggregate.Block;
@@ -13,7 +14,6 @@ import com.joutio.screen.view.BlockedPlayersScreen;
 import com.joutio.screen.view.PlayerRowItem;
 import com.joutio.screen.view.PremiumItem;
 import com.joutio.screen.view.SettingsScreen;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.shared.valueobject.SearchResponse;
 import java.time.Clock;
@@ -27,7 +27,6 @@ import org.springframework.boot.info.BuildProperties;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Les Réglages, et la page des joueurs bloqués. */
@@ -46,7 +45,7 @@ public class SettingsScreenService {
 
     public SettingsScreen settings(PlayerIdentifier me) {
         Account account = accounts.find(new AccountIdentifier(me.id()))
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:user:notFound", "The user " + me.id() + " was not found"));
+                .orElseThrow(AccountNotFound::new);
         Optional<Player> player = players.find(me);
         return new SettingsScreen(
                 account.getEmail().email(),

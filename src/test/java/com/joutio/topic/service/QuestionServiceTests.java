@@ -12,7 +12,7 @@ import com.joutio.identity.service.AccountService;
 import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.PremiumSource;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.topic.valueobject.Choice;
 import com.joutio.topic.valueobject.QuestionFilter;
 import com.joutio.topic.valueobject.QuestionStatus;

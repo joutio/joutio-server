@@ -16,6 +16,14 @@ import com.joutio.identity.event.AccountEvent.AccountSuspended;
 import com.joutio.identity.event.AccountEvent.AccountTermsAccepted;
 import com.joutio.identity.event.AccountEvent.SocialProviderLinked;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.AccountProblem.AccountAlreadyDeleted;
+import com.joutio.identity.problem.AccountProblem.AccountAlreadySuspended;
+import com.joutio.identity.problem.AccountProblem.InvalidBirthDate;
+import com.joutio.identity.problem.AccountProblem.OwnAccountProtected;
+import com.joutio.identity.problem.AccountProblem.PremiumAlreadyActive;
+import com.joutio.identity.problem.AccountProblem.StaffAccountProtected;
+import com.joutio.identity.problem.AccountProblem.SystemAccountProtected;
+import com.joutio.identity.problem.AccountProblem.Underage;
 import com.joutio.identity.valueobject.AccountStatus;
 import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.ModerationNote;
@@ -26,7 +34,6 @@ import com.joutio.identity.valueobject.RequiredAction;
 import com.joutio.identity.valueobject.SocialProvider;
 import com.joutio.identity.valueobject.SuspensionReason;
 import com.joutio.identity.valueobject.TermsVersion;
-import com.joutio.shared.exception.Problem;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -39,14 +46,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /**
  * Un compte : se connecter, jouer, et ses droits. Le compte du système, qui joue les entraînements, ne se suspend pas et ne se
@@ -141,7 +146,7 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
         requireNotDeleted();
         requireNotSelf(by);
         if (suspension(now).isPresent()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:identity:accountAlreadySuspended", "The account is already suspended");
+            throw new AccountAlreadySuspended();
         }
         Suspension suspension = new Suspension(reason, note, by, now, end(term, now));
         suspensions.add(suspension);
@@ -166,8 +171,7 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
         requireNotSystem();
         requireNotDeleted();
         if (premiums.stream().anyMatch(it -> it.active(now))) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:identity:premiumAlreadyActive",
-                    "A premium right is already active: revoke it before granting another one");
+            throw new PremiumAlreadyActive();
         }
         premiums.add(new Premium(source, by, now, end(term, now)));
         registerEvent(new AccountPremiumGranted(id));
@@ -196,11 +200,10 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
         requireNotDeleted();
         LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
         if (date.isAfter(today) || date.plusYears(MAX_AGE + 1).compareTo(today) <= 0) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:identity:invalidBirthDate", "This birth date is not valid");
+            throw new InvalidBirthDate();
         }
         if (date.plusYears(MIN_AGE).isAfter(today)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:identity:underage", "Joutio is restricted to players aged 15 and over",
-                    Map.of("minAge", MIN_AGE));
+            throw new Underage(MIN_AGE);
         }
         if (!date.equals(birthDate)) {
             birthDate = date;
@@ -241,7 +244,7 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
         requireNotSystem();
         requireNotSelf(by);
         if (staff) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:identity:staffAccountProtected", "A staff account cannot be deleted this way");
+            throw new StaffAccountProtected();
         }
         return delete(now);
     }
@@ -271,19 +274,19 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
 
     private void requireNotSystem() {
         if (id.equals(AccountIdentifier.SYSTEM)) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:identity:systemAccountProtected", "The system account cannot be changed this way");
+            throw new SystemAccountProtected();
         }
     }
 
     private void requireNotSelf(AccountIdentifier by) {
         if (id.equals(by)) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:identity:ownAccountProtected", "This decision cannot be taken on one's own account");
+            throw new OwnAccountProtected();
         }
     }
 
     private void requireNotDeleted() {
         if (deletedAt != null) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:identity:userDeleted", "The account is deleted");
+            throw new AccountAlreadyDeleted();
         }
     }
 }

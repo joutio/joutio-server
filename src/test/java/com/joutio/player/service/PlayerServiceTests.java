@@ -11,7 +11,7 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.valueobject.Bio;
 import com.joutio.player.valueobject.Pseudonym;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.shared.valueobject.Language;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;

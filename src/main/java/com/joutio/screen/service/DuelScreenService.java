@@ -4,6 +4,7 @@ import com.joutio.game.aggregate.Game;
 import com.joutio.game.entity.Round;
 import com.joutio.game.event.GameEvent;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.problem.GameProblem.GameNotFound;
 import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.GameStatus;
 import com.joutio.presence.event.VisitEvent;
@@ -23,7 +24,6 @@ import com.joutio.screen.view.DuelScreen;
 import com.joutio.screen.view.DuelState;
 import com.joutio.screen.view.EquippedTitleItem;
 import com.joutio.screen.view.TopicItem;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import java.time.Instant;
 import java.util.List;
@@ -32,7 +32,6 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +57,7 @@ public class DuelScreenService {
     @Transactional(readOnly = true)
     public DuelScreen of(PlayerIdentifier me, GameIdentifier id) {
         Game game = games.find(id).filter(it -> it.players().contains(me))
-                .orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:game:notFound", "Unknown game"));
+                .orElseThrow(GameNotFound::new);
         PlayerIdentifier opponent = opponentOf(game, me);
         Map<PlayerIdentifier, DuelPlayerCard> cards = duelPlayers.cards(game.players());
         Language language = languageOf(me);

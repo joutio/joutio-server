@@ -4,17 +4,16 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import com.joutio.media.configuration.MediaProperties;
+import com.joutio.media.problem.MediaAssetProblem.StorageUnavailable;
 import com.joutio.media.valueobject.NormalizedImage;
 import com.joutio.media.valueobject.StoredObject;
 import com.joutio.media.valueobject.StoredPage;
-import com.joutio.shared.exception.Problem;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.jmolecules.ddd.annotation.Service;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
@@ -38,7 +37,7 @@ class StorageService {
     /** L'adresse publique d'un objet. */
     String urlOf(String key) {
         if (publicBaseUrl.isBlank()) {
-            throw unavailable("The public media URL is not configured");
+            throw new StorageUnavailable("The public media URL is not configured");
         }
         return publicBaseUrl.endsWith("/") ? publicBaseUrl + key : publicBaseUrl + "/" + key;
     }
@@ -94,11 +93,7 @@ class StorageService {
             return request.get();
         } catch (RuntimeException failure) {
             log.error("Media storage failure on bucket {}", bucket, failure);
-            throw unavailable("Media storage unavailable");
+            throw new StorageUnavailable("Media storage unavailable");
         }
-    }
-
-    private static Problem unavailable(String detail) {
-        return new Problem(HttpStatus.SERVICE_UNAVAILABLE, "urn:joutio:media:storageUnavailable", detail);
     }
 }

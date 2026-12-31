@@ -2,11 +2,9 @@ package com.joutio.shared.valueobject;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.LanguageProblem.LanguageUnsupported;
 import java.util.Locale;
-import java.util.Map;
 import java.util.stream.Stream;
-import org.springframework.http.HttpStatus;
 
 /** Une langue de Joutio, écrite par son code ({@code fr}, {@code en}) dans le JSON, les chemins et la base. */
 public enum Language {
@@ -22,7 +20,6 @@ public enum Language {
         return Stream.of(values())
                 .filter(language -> language.code().equalsIgnoreCase(code))
                 .findFirst()
-                .orElseThrow(() -> new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:language:unsupported",
-                        "The language '" + code + "' is not supported", Map.of("language", String.valueOf(code))));
+                .orElseThrow(() -> new LanguageUnsupported(code));
     }
 }

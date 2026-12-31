@@ -12,7 +12,7 @@ import com.joutio.identity.valueobject.ReinstatementReason;
 import com.joutio.identity.valueobject.SocialProvider;
 import com.joutio.identity.valueobject.SuspensionReason;
 import com.joutio.identity.valueobject.TermsVersion;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;

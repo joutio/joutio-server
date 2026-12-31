@@ -4,14 +4,13 @@ import com.joutio.player.event.BlockEvent.PlayerBlocked;
 import com.joutio.player.event.BlockEvent.PlayerUnblocked;
 import com.joutio.player.identifier.BlockIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.player.problem.BlockProblem.BlockSelf;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Un joueur en bloque un autre : ils ne peuvent plus se suivre ni se défier. */
 @Getter
@@ -24,7 +23,7 @@ public class Block extends AbstractAggregateRoot<Block> implements AggregateRoot
 
     public Block(PlayerIdentifier blocker, PlayerIdentifier blocked, Instant now) {
         if (blocker.equals(blocked)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:player:blockSelf", "Un joueur ne peut pas se bloquer");
+            throw new BlockSelf();
         }
         this.id = new BlockIdentifier(UUID.randomUUID());
         this.blocker = Association.forId(blocker);

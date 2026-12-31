@@ -4,13 +4,12 @@ import com.joutio.identity.event.AccountEvent;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.identity.event.AccountEvent.AccountSuspended;
 import com.joutio.identity.identifier.AccountIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.identity.problem.SignInProblem.SessionOver;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
@@ -38,7 +37,7 @@ public class RefreshTokenService {
     public AccountIdentifier exchange(String refreshToken) {
         OAuth2Authorization authorization = find(refreshToken)
                 .filter(it -> it.getRegisteredClientId().equals(MobileTokenService.CLIENT) && it.getRefreshToken().isActive())
-                .orElseThrow(() -> new Problem(HttpStatus.UNAUTHORIZED, "urn:joutio:auth:oauth2Error", "This session is over"));
+                .orElseThrow(SessionOver::new);
         authorizations.remove(authorization);
         return new AccountIdentifier(UUID.fromString(authorization.getPrincipalName()));
     }

@@ -2,6 +2,8 @@ package com.joutio.game.entity;
 
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.RoundIdentifier;
+import com.joutio.game.problem.GameProblem.AnswerAfterDeadline;
+import com.joutio.game.problem.GameProblem.RoundNotRevealed;
 import com.joutio.game.valueobject.Answer;
 import com.joutio.game.valueobject.BotAnswer;
 import org.hibernate.annotations.BatchSize;
@@ -9,7 +11,6 @@ import com.joutio.topic.valueobject.Choice;
 import com.joutio.game.valueobject.RoundStatus;
 import com.joutio.game.valueobject.Seat;
 import com.joutio.topic.valueobject.Wording;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Question;
 import com.joutio.topic.identifier.QuestionIdentifier;
@@ -28,7 +29,6 @@ import lombok.Getter;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.ddd.types.Entity;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 
 /** Une manche : la question figée au début de la partie, son chrono et la réponse de chaque joueur. */
 @Getter
@@ -110,11 +110,11 @@ public class Round implements Entity<Game, RoundIdentifier> {
 
     public void answer(Seat seat, Choice choice, @Nullable Long clientElapsedMs, Instant receivedAt) {
         if (status != RoundStatus.ANSWERABLE) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:roundNotRevealed", "La manche " + number + " n'accepte pas encore de réponse");
+            throw new RoundNotRevealed(number);
         }
         long elapsedMs = elapsedMs(clientElapsedMs, Duration.between(revealedAt, receivedAt).toMillis());
         if (receivedAt.isAfter(answerDeadlineAt.plus(GRACE)) || elapsedMs > ANSWERING.toMillis()) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:game:answerAfterDeadline", "La réponse à la manche " + number + " est arrivée trop tard");
+            throw new AnswerAfterDeadline(number);
         }
         answers.put(seat, new Answer(choice, points(choice, elapsedMs), elapsedMs));
     }

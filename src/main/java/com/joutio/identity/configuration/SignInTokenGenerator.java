@@ -5,7 +5,7 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.identity.service.SignInService;
 import com.joutio.identity.valueobject.RequiredAction;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;

@@ -3,10 +3,10 @@ package com.joutio.notification.aggregate;
 import com.joutio.notification.event.NotificationPreferencesEvent.NotificationCategoryDisabled;
 import com.joutio.notification.event.NotificationPreferencesEvent.NotificationCategoryEnabled;
 import com.joutio.notification.identifier.NotificationPreferencesIdentifier;
+import com.joutio.notification.problem.NotificationPreferencesProblem.MandatoryCategory;
 import com.joutio.notification.valueobject.NotificationCategory;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -21,7 +21,6 @@ import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Les catégories qu'un joueur a coupées ; toutes les autres sont actives. {@code ACCOUNT} ne se coupe pas. */
 @Getter
@@ -46,7 +45,7 @@ public class NotificationPreferences extends AbstractAggregateRoot<NotificationP
 
     public NotificationPreferences disable(NotificationCategory category) {
         if (category == NotificationCategory.ACCOUNT) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:notification:mandatoryCategory", "This notification category cannot be disabled");
+            throw new MandatoryCategory();
         }
         if (disabled.add(category)) {
             registerEvent(new NotificationCategoryDisabled(id, player.getId(), category));

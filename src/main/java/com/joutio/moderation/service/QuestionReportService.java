@@ -11,8 +11,6 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
-import com.joutio.shared.exception.Problem;
-import org.springframework.http.HttpStatus;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -24,6 +22,7 @@ import com.joutio.game.valueobject.GameStatus;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.moderation.aggregate.ReportedQuestion;
 import com.joutio.moderation.identifier.QuestionReportIdentifier;
+import com.joutio.moderation.problem.ReportedQuestionProblem.QuestionReportNotAllowed;
 import com.joutio.moderation.repository.ReportedQuestions;
 import com.joutio.moderation.repository.ReportedQuestions.TopicCount;
 import com.joutio.moderation.valueobject.PlayedQuestion;
@@ -37,6 +36,8 @@ import com.joutio.topic.event.QuestionEvent.QuestionDeleted;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.QuestionIdentifier;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.QuestionProblem.QuestionNotFound;
+import com.joutio.topic.problem.TopicProblem.NotTopicOwner;
 import com.joutio.topic.service.QuestionService;
 import com.joutio.topic.service.TopicService;
 import com.joutio.topic.valueobject.Choice;
@@ -67,7 +68,7 @@ public class QuestionReportService {
     /** Depuis la revue d'une partie finie que le joueur a jouée ; le signalement garde la question telle que jouée. */
     public void report(PlayerIdentifier reporter, QuestionIdentifier id, GameIdentifier gameId, QuestionReportReasons reasons,
                        @Nullable ReportComment comment, Language language) {
-        Question question = questions.find(id).orElseThrow(Question::notFound);
+        Question question = questions.find(id).orElseThrow(QuestionNotFound::new);
         PlayedQuestion played = played(reporter, id, gameId, language);
         ReportedQuestion reported = reportedQuestions.findByQuestion(Association.forId(id))
                 .orElseGet(() -> new ReportedQuestion(id, question.getTopic().getId(), question.getCreator().getId()));
@@ -79,10 +80,10 @@ public class QuestionReportService {
 
     /** Un gestionnaire du sujet, ou le staff, clôt d'un coup tous les signalements ouverts. */
     public void close(QuestionIdentifier id, PlayerIdentifier me, ReportOutcome outcome, @Nullable String note) {
-        Question question = questions.find(id).orElseThrow(Question::notFound);
+        Question question = questions.find(id).orElseThrow(QuestionNotFound::new);
         boolean manager = topics.find(question.getTopic().getId()).filter(it -> it.managedBy(topics.requester(me))).isPresent();
         if (!manager) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:topic:notOwner", "The player's role in the topic team does not allow this action");
+            throw new NotTopicOwner();
         }
         reportedQuestions.findByQuestion(Association.forId(id))
                 .ifPresent(it -> reportedQuestions.save(it.close(outcome, me, note, clock.instant())));
@@ -153,21 +154,17 @@ public class QuestionReportService {
     private PlayedQuestion played(PlayerIdentifier reporter, QuestionIdentifier question, GameIdentifier gameId, Language language) {
         Game game = games.find(gameId)
                 .filter(it -> it.getStatus() == GameStatus.FINISHED && it.players().contains(reporter))
-                .orElseThrow(QuestionReportService::notAllowed);
+                .orElseThrow(QuestionReportNotAllowed::new);
         Round round = game.getRounds().stream()
                 .filter(it -> it.getQuestion().pointsTo(question))
                 .findFirst()
-                .orElseThrow(QuestionReportService::notAllowed);
+                .orElseThrow(QuestionReportNotAllowed::new);
         Map<Language, Wording> wordings = round.getWordings();
         Language read = wordings.containsKey(language) ? language : wordings.containsKey(Language.FR) ? Language.FR : wordings.keySet().iterator().next();
         Wording wording = wordings.get(read);
         return new PlayedQuestion(gameId, read, wording.text(),
                 Map.of(Choice.A, wording.a(), Choice.B, wording.b(), Choice.C, wording.c(), Choice.D, wording.d()),
                 round.getCorrect(), round.getImageUrl());
-    }
-
-    private static Problem notAllowed() {
-        return new Problem(HttpStatus.FORBIDDEN, "urn:joutio:question:reportNotAllowed", "Only a question played in a finished game can be reported");
     }
 
     /** Les signalements sont lus hors de la transaction. */

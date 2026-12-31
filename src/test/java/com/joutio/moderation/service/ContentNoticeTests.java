@@ -11,7 +11,7 @@ import com.joutio.moderation.valueobject.NoticeDecision;
 import com.joutio.moderation.valueobject.NoticeStatus;
 import com.joutio.moderation.valueobject.NotifierQuality;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

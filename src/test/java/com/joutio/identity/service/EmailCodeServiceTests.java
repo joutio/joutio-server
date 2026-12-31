@@ -14,7 +14,7 @@ import com.joutio.TestcontainersConfiguration;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.valueobject.CodePurpose;
 import com.joutio.identity.valueobject.Email;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;

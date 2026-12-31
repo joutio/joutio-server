@@ -4,14 +4,13 @@ import com.joutio.player.event.FollowEvent.PlayerFollowed;
 import com.joutio.player.event.FollowEvent.PlayerUnfollowed;
 import com.joutio.player.identifier.FollowIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
+import com.joutio.player.problem.FollowProblem.FollowSelf;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Un joueur en suit un autre. Impossible entre deux joueurs dont l'un bloque l'autre. */
 @Getter
@@ -24,7 +23,7 @@ public class Follow extends AbstractAggregateRoot<Follow> implements AggregateRo
 
     public Follow(PlayerIdentifier follower, PlayerIdentifier followed, Instant now) {
         if (follower.equals(followed)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:player:followSelf", "A player cannot follow themselves");
+            throw new FollowSelf();
         }
         this.id = new FollowIdentifier(UUID.randomUUID());
         this.follower = Association.forId(follower);

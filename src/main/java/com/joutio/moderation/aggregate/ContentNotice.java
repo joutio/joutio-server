@@ -3,6 +3,8 @@ package com.joutio.moderation.aggregate;
 import com.joutio.moderation.event.ContentNoticeDecided;
 import com.joutio.moderation.event.ContentNoticeReceived;
 import com.joutio.moderation.identifier.ContentNoticeIdentifier;
+import com.joutio.moderation.problem.ContentNoticeProblem.ContentNoticeIncomplete;
+import com.joutio.moderation.problem.ContentNoticeProblem.GoodFaithRequired;
 import com.joutio.moderation.valueobject.ContentAddress;
 import com.joutio.moderation.valueobject.NoticeCategory;
 import com.joutio.moderation.valueobject.NoticeDecision;
@@ -10,7 +12,6 @@ import com.joutio.moderation.valueobject.NoticeStatus;
 import com.joutio.moderation.valueobject.NotifierQuality;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import jakarta.persistence.EnumType;
@@ -23,7 +24,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /**
  * Une notification de contenu illicite (LCEN art. 6-I-5, DSA art. 16), gardée avec sa décision : la preuve de la diligence
@@ -56,8 +56,7 @@ public class ContentNotice extends AbstractAggregateRoot<ContentNotice> implemen
                          String description, @Nullable String rightsEvidence, boolean goodFaith, @Nullable PlayerIdentifier reporter,
                          Instant now) {
         if (!goodFaith) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:notice:goodFaithRequired",
-                    "Confirm that the information in the notice is accurate (goodFaith=true)");
+            throw new GoodFaithRequired();
         }
         this.id = new ContentNoticeIdentifier(UUID.randomUUID());
         this.notifierName = required(notifierName);
@@ -85,17 +84,9 @@ public class ContentNotice extends AbstractAggregateRoot<ContentNotice> implemen
         return this;
     }
 
-    public static Problem invalid() {
-        return new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:notice:invalid", "A required field of the notice is missing");
-    }
-
-    public static Problem notFound() {
-        return new Problem(HttpStatus.NOT_FOUND, "urn:joutio:notice:notFound", "The content notice was not found");
-    }
-
     private static String required(@Nullable String value) {
         if (value == null || value.isBlank()) {
-            throw invalid();
+            throw new ContentNoticeIncomplete();
         }
         return value.strip();
     }

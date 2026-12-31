@@ -1,6 +1,6 @@
 package com.joutio.shared.web;
 
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.NestedExceptionUtils;

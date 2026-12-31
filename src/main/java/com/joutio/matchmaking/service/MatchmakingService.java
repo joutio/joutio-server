@@ -5,6 +5,8 @@ import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.matchmaking.aggregate.Matchmaking;
 import com.joutio.matchmaking.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.problem.MatchmakingProblem.MatchmakingNotFound;
+import com.joutio.matchmaking.problem.MatchmakingProblem.PlayerNotInMatchmaking;
 import com.joutio.matchmaking.repository.Matchmakings;
 import com.joutio.matchmaking.valueobject.MatchmakingStatus;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
@@ -14,11 +16,11 @@ import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.progression.service.PlayerProgressService;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.TopicUnavailable;
 import com.joutio.topic.service.TopicService;
 import java.time.Clock;
 import java.time.Duration;
@@ -35,7 +37,6 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.MinuteHasPassed;
 import org.springframework.modulith.moments.SecondHasPassed;
@@ -119,17 +120,15 @@ public class MatchmakingService {
     }
 
     private Matchmaking own(MatchmakingIdentifier id, PlayerIdentifier player) {
-        Matchmaking search = matchmakings.findById(id).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:matchmaking:notFound", "La recherche " + id.id() + " n'existe pas"));
+        Matchmaking search = matchmakings.findById(id).orElseThrow(MatchmakingNotFound::new);
         if (!search.getPlayer().pointsTo(player)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:matchmaking:playerNotInMatchmaking", "Cette recherche est celle d'un autre joueur");
+            throw new PlayerNotInMatchmaking();
         }
         return search;
     }
 
     private Topic published(TopicIdentifier topic) {
-        return topics.find(topic).filter(Topic::published).orElseThrow(() ->
-                new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:unavailable", "This topic cannot be played"));
+        return topics.find(topic).filter(Topic::published).orElseThrow(TopicUnavailable::new);
     }
 
     /** Deux essais simultanés sur la même recherche : le second trouve une version plus récente, recommence, et la voit appariée. */

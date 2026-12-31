@@ -7,7 +7,6 @@ import com.joutio.moderation.valueobject.BugContext;
 import com.joutio.moderation.valueobject.BugDescription;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
@@ -16,7 +15,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /**
  * Un bug signalé depuis une app, par un joueur connecté, ou depuis le site, par n'importe qui. Ouvert jusqu'à ce que le staff le
@@ -78,9 +76,5 @@ public class BugReport extends AbstractAggregateRoot<BugReport> implements Aggre
 
     public boolean open() {
         return closedAt == null;
-    }
-
-    public static Problem notFound() {
-        return new Problem(HttpStatus.NOT_FOUND, "urn:joutio:bug:notFound", "The bug report was not found");
     }
 }

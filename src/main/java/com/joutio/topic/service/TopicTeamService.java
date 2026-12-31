@@ -6,6 +6,7 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.TopicNotFound;
 import com.joutio.topic.repository.Topics;
 import com.joutio.topic.valueobject.TeamRole;
 import java.time.Clock;
@@ -46,7 +47,7 @@ public class TopicTeamService {
     }
 
     private Topic require(TopicIdentifier id) {
-        return topics.findForChangeById(id).orElseThrow(TopicService::notFound);
+        return topics.findForChangeById(id).orElseThrow(TopicNotFound::new);
     }
 
     private boolean premium(PlayerIdentifier player) {

@@ -2,20 +2,21 @@ package com.joutio.identity.web;
 
 import com.joutio.identity.aggregate.Account;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.problem.AccountProblem.AccountBarred;
+import com.joutio.identity.problem.AccountProblem.AccountUnknown;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import com.joutio.identity.service.AccountService;
+import com.joutio.shared.problem.Problem;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.URI;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -40,15 +41,12 @@ public class AccountFilter extends OncePerRequestFilter {
         }
         AccountIdentifier account = new AccountIdentifier(UUID.fromString(token.getName()));
         if (accounts.find(account).isEmpty()) {
-            refuse(response, detail(HttpStatus.UNAUTHORIZED, "urn:joutio:authentification:unknownUser", "This account no longer exists"));
+            refuse(response, new AccountUnknown());
             return;
         }
         var suspension = accounts.suspension(account);
         if (suspension.isPresent()) {
-            ProblemDetail detail = detail(HttpStatus.FORBIDDEN, "urn:joutio:authorization:accountSuspended", "This account is suspended");
-            detail.setProperty("suspendedUntil", suspension.get().getUntil());
-            detail.setProperty("suspensionReason", suspension.get().getReason());
-            refuse(response, detail);
+            refuse(response, new AccountBarred(suspension.get()));
             return;
         }
         // Seul juge de l'administration. Le rôle du jeton date de son émission : ici, un ajout ou un retrait vaut tout de suite.
@@ -60,15 +58,9 @@ public class AccountFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    private static ProblemDetail detail(HttpStatus status, String type, String text) {
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(status, text);
-        detail.setType(URI.create(type));
-        return detail;
-    }
-
-    private void refuse(HttpServletResponse response, ProblemDetail detail) throws IOException {
-        response.setStatus(detail.getStatus());
+    private void refuse(HttpServletResponse response, Problem problem) throws IOException {
+        response.setStatus(problem.getStatusCode().value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        json.writeValue(response.getOutputStream(), detail);
+        json.writeValue(response.getOutputStream(), problem.getBody());
     }
 }

@@ -8,8 +8,6 @@ import org.springframework.data.domain.Sort;
 import org.jspecify.annotations.Nullable;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.shared.valueobject.Language;
-import com.joutio.shared.exception.Problem;
-import org.springframework.http.HttpStatus;
 import java.util.List;
 import com.joutio.topic.identifier.QuestionIdentifier;
 import com.joutio.moderation.identifier.QuestionReportIdentifier;
@@ -17,6 +15,7 @@ import com.joutio.shared.valueobject.SearchResponse;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.moderation.aggregate.ReportedQuestion;
 import com.joutio.moderation.entity.QuestionReport;
+import com.joutio.moderation.problem.ReportedQuestionProblem.QuestionReportNotFound;
 import com.joutio.moderation.service.QuestionReportService;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.service.PlayerService;
@@ -38,6 +37,8 @@ import com.joutio.screen.view.ReportedContentItem;
 import com.joutio.screen.view.ReportedQuestionItem;
 import com.joutio.screen.view.TopicItem;
 import com.joutio.screen.view.WorkshopQuestionView;
+import com.joutio.topic.problem.QuestionProblem.QuestionNotFound;
+import com.joutio.topic.problem.TopicProblem.NotTopicOwner;
 import java.util.Optional;
 
 /** La modération d'un atelier, réservée à qui gère le sujet. L'équipe n'y lit jamais qui a signalé. */
@@ -81,8 +82,7 @@ public class ModerationScreenService {
 
     /** L'écran de la question de ce signalement, le signalement mis en avant : le lien d'une notification. */
     public QuestionReportsScreen report(PlayerIdentifier me, QuestionReportIdentifier report) {
-        ReportedQuestion reported = reports.containing(report).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:question:reportNotFound", "This report does not exist"));
+        ReportedQuestion reported = reports.containing(report).orElseThrow(QuestionReportNotFound::new);
         return screen(me, reported.getTopic().getId(), reported.getQuestion().getId(), report);
     }
 
@@ -91,7 +91,7 @@ public class ModerationScreenService {
         Topic topic = managed(me, topicId);
         Question question = questions.find(questionId)
                 .filter(it -> it.getTopic().pointsTo(topicId))
-                .orElseThrow(Question::notFound);
+                .orElseThrow(QuestionNotFound::new);
         Language language = language(me);
         Optional<ReportedQuestion> reported = reports.find(questionId);
         List<QuestionReport> all = reported.map(ReportedQuestion::newestFirst).orElse(List.of());
@@ -117,7 +117,7 @@ public class ModerationScreenService {
     private Topic managed(PlayerIdentifier me, TopicIdentifier id) {
         Topic topic = topics.workshop(id, me);
         if (!topic.managedBy(topics.requester(me))) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:topic:notOwner", "The player's role in the topic team does not allow this action");
+            throw new NotTopicOwner();
         }
         return topic;
     }

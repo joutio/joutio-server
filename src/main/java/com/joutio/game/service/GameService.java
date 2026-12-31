@@ -2,6 +2,7 @@ package com.joutio.game.service;
 
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.game.problem.GameProblem.GameNotFound;
 import com.joutio.game.repository.Games;
 import com.joutio.game.valueobject.CancelReason;
 import com.joutio.game.valueobject.GameHistoryFilter;
@@ -15,7 +16,6 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
 import com.joutio.presence.service.VisitService;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import com.joutio.topic.aggregate.Question;
 import com.joutio.topic.identifier.QuestionIdentifier;
 import com.joutio.topic.identifier.TopicIdentifier;
@@ -36,7 +36,6 @@ import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
@@ -171,7 +170,6 @@ public class GameService {
     }
 
     private void change(GameIdentifier id, UnaryOperator<Game> change) {
-        games.save(change.apply(games.findForChangeById(id).orElseThrow(() ->
-                new Problem(HttpStatus.NOT_FOUND, "urn:joutio:game:notFound", "Cette partie n'existe pas"))));
+        games.save(change.apply(games.findForChangeById(id).orElseThrow(GameNotFound::new)));
     }
 }

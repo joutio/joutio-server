@@ -10,7 +10,7 @@ import com.joutio.notification.valueobject.NotificationCategory;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.BlockService;
 import com.joutio.screen.service.SettingsScreenService;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import com.joutio.shared.valueobject.Language;
 import java.time.LocalDate;
 import java.util.UUID;

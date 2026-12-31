@@ -2,9 +2,9 @@ package com.joutio.matchmaking.web;
 
 import com.joutio.game.valueobject.BotDifficulty;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.problem.RoomProblem.DifficultyNotAllowed;
 import com.joutio.matchmaking.service.RoomService;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.topic.identifier.TopicIdentifier;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -35,7 +35,7 @@ class RoomController {
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<RoomCreated> create(@RequestAttribute PlayerIdentifier me, @RequestBody @Valid CreateRoomRequest request) {
         if (request.type() == RoomType.SHARED && request.difficulty() != null) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:request:invalidParameter", "A shared room has no difficulty");
+            throw new DifficultyNotAllowed();
         }
         RoomIdentifier room = switch (request.type()) {
             case SHARED -> rooms.share(me, request.topicId());

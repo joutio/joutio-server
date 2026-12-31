@@ -10,10 +10,13 @@ import com.joutio.matchmaking.event.ChallengeEvent.ChallengeIssued;
 import com.joutio.matchmaking.event.ChallengeEvent.ChallengeReminded;
 import com.joutio.matchmaking.identifier.ChallengeIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeNotAllowed;
+import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeNotPending;
+import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeReminderCooldown;
+import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeSelf;
 import com.joutio.matchmaking.valueobject.ChallengeStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.shared.exception.Problem;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import jakarta.persistence.EnumType;
@@ -22,7 +25,6 @@ import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.Getter;
@@ -30,7 +32,6 @@ import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
-import org.springframework.http.HttpStatus;
 
 /** Un défi d'un joueur à un autre, ou la revanche d'une partie. Accepté, il ouvre leur salon. */
 @Getter
@@ -55,7 +56,7 @@ public class Challenge extends AbstractAggregateRoot<Challenge> implements Aggre
 
     public Challenge(PlayerIdentifier issuer, PlayerIdentifier opponent, TopicIdentifier topic, @Nullable GameIdentifier rematchOf, Instant now) {
         if (issuer.equals(opponent)) {
-            throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:challenge:self", "A player cannot challenge themselves");
+            throw new ChallengeSelf();
         }
         this.id = new ChallengeIdentifier(UUID.randomUUID());
         this.issuer = Association.forId(issuer);
@@ -89,7 +90,7 @@ public class Challenge extends AbstractAggregateRoot<Challenge> implements Aggre
         require(issuer, player);
         if (status == ChallengeStatus.PENDING) {
             if (now.isBefore(remindableAt)) {
-                throw new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:challenge:reminderCooldown", "Next reminder possible at " + remindableAt, Map.of("remindableAt", remindableAt));
+                throw new ChallengeReminderCooldown(remindableAt);
             }
             remindableAt = now.plus(REMINDER_COOLDOWN);
             registerEvent(new ChallengeReminded(id, issuer.getId(), opponent.getId(), topic.getId(), rematchOf == null ? null : rematchOf.getId(), expiresAt, now));
@@ -124,13 +125,13 @@ public class Challenge extends AbstractAggregateRoot<Challenge> implements Aggre
 
     public void requirePending(Instant now) {
         if (status != ChallengeStatus.PENDING || !now.isBefore(expiresAt)) {
-            throw new Problem(HttpStatus.CONFLICT, "urn:joutio:challenge:notPending", "This challenge is no longer pending");
+            throw new ChallengeNotPending();
         }
     }
 
     private static void require(Association<Player, PlayerIdentifier> expected, PlayerIdentifier player) {
         if (!expected.pointsTo(player)) {
-            throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:challenge:notAllowed", "This player cannot do this on this challenge");
+            throw new ChallengeNotAllowed();
         }
     }
 

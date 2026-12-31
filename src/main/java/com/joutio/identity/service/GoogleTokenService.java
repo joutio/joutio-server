@@ -3,14 +3,14 @@ package com.joutio.identity.service;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.joutio.identity.configuration.IdentityProperties;
+import com.joutio.identity.problem.SignInProblem.GoogleUnavailable;
+import com.joutio.identity.problem.SignInProblem.InvalidGoogleToken;
 import com.joutio.identity.valueobject.Email;
-import com.joutio.shared.exception.Problem;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.util.List;
 import java.util.Set;
 import org.jmolecules.ddd.annotation.Service;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.BadJwtException;
@@ -51,18 +51,14 @@ public class GoogleTokenService {
         try {
             token = decoder.decode(idToken);
         } catch (BadJwtException forged) {
-            throw invalid();
+            throw new InvalidGoogleToken();
         } catch (JwtException unreachable) {
-            throw new Problem(HttpStatus.SERVICE_UNAVAILABLE, "urn:joutio:auth:googleUnavailable", "Google sign-in is unavailable");
+            throw new GoogleUnavailable();
         }
         String email = token.getClaimAsString("email");
         if (!StringUtils.hasText(email)) {
-            throw invalid();
+            throw new InvalidGoogleToken();
         }
         return new Email(email);
-    }
-
-    private static Problem invalid() {
-        return new Problem(HttpStatus.UNAUTHORIZED, "urn:joutio:auth:invalidGoogleToken", "This Google token is not valid");
     }
 }

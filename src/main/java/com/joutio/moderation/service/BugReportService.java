@@ -4,6 +4,8 @@ import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.media.service.MediaService;
 import com.joutio.moderation.aggregate.BugReport;
 import com.joutio.moderation.identifier.BugReportIdentifier;
+import com.joutio.moderation.problem.BugReportProblem.BugReportNotFound;
+import com.joutio.moderation.problem.BugReportProblem.TooManyBugReports;
 import com.joutio.moderation.repository.BugReports;
 import com.joutio.moderation.service.ReportThrottleService.Sender;
 import com.joutio.moderation.valueobject.BugContext;
@@ -11,7 +13,6 @@ import com.joutio.moderation.valueobject.BugDescription;
 import com.joutio.moderation.valueobject.BugPlatform;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
@@ -21,7 +22,6 @@ import org.springframework.boot.info.BuildProperties;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,7 +67,7 @@ public class BugReportService {
 
     @Transactional(readOnly = true)
     public BugReport bug(BugReportIdentifier id) {
-        return bugs.findById(id).orElseThrow(BugReport::notFound);
+        return bugs.findById(id).orElseThrow(BugReportNotFound::new);
     }
 
     /** Une page des bugs traités, par date de clôture, ou de ceux qui attendent, par date de réception. */
@@ -90,7 +90,7 @@ public class BugReportService {
 
     private void admit(String address) {
         if (!throttle.admits(new Sender(FORM, address))) {
-            throw new Problem(HttpStatus.TOO_MANY_REQUESTS, "urn:joutio:bug:tooMany", "Too many bugs reported within the hour. Try again later");
+            throw new TooManyBugReports();
         }
     }
 }

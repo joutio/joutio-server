@@ -18,6 +18,7 @@ import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Question;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.QuestionIdentifier;
+import com.joutio.topic.problem.QuestionProblem.QuestionNotFound;
 import com.joutio.topic.service.QuestionService;
 import com.joutio.topic.service.TopicService;
 import java.util.List;
@@ -40,8 +41,8 @@ public class ModerationQuestionsScreenService {
     private final PlayerCardService cards;
 
     public StaffQuestionScreen question(PlayerIdentifier me, QuestionIdentifier id) {
-        Question question = questions.find(id).orElseThrow(Question::notFound);
-        Topic topic = topics.find(question.getTopic().getId()).orElseThrow(Question::notFound);
+        Question question = questions.find(id).orElseThrow(QuestionNotFound::new);
+        Topic topic = topics.find(question.getTopic().getId()).orElseThrow(QuestionNotFound::new);
         Language language = language(me);
         List<QuestionReport> all = reports.find(id).map(ReportedQuestion::newestFirst).orElse(List.of());
         List<QuestionReport> open = all.stream().filter(QuestionReport::isOpen).toList();

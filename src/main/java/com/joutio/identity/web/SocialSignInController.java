@@ -9,7 +9,7 @@ import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.SignInChannel;
 import com.joutio.identity.valueobject.SignInStep;
 import com.joutio.identity.valueobject.SocialProvider;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;

@@ -8,6 +8,9 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.matchmaking.aggregate.Room;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.problem.RoomProblem.RoomAlreadyOpen;
+import com.joutio.matchmaking.problem.RoomProblem.RoomNotFound;
+import com.joutio.matchmaking.problem.RoomProblem.RoomQuotaExceeded;
 import com.joutio.matchmaking.repository.Rooms;
 import com.joutio.matchmaking.valueobject.RoomFailureReason;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
@@ -15,23 +18,23 @@ import com.joutio.matchmaking.valueobject.RoomStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.event.BlockEvent.PlayerBlocked;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.player.problem.PlayerProblem.PlayerUnavailable;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
 import com.joutio.presence.service.VisitService;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.exception.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.problem.TopicProblem.TopicUnavailable;
 import com.joutio.topic.service.TopicService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -41,7 +44,6 @@ import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.MinuteHasPassed;
 import org.springframework.modulith.moments.SecondHasPassed;
@@ -72,7 +74,7 @@ public class RoomService {
         requirePublished(topic);
         List<Room> open = opened(initiator, RoomOrigin.SHARED);
         if (open.stream().anyMatch(it -> it.getTopic().pointsTo(topic))) {
-            throw new Problem(HttpStatus.CONFLICT, "urn:joutio:room:alreadyOpenOnTopic", "A room is already open for this player on this topic");
+            throw new RoomAlreadyOpen();
         }
         requireQuota(open.size(), accounts.premium(new AccountIdentifier(initiator.id())) ? PREMIUM_ROOMS : FREE_ROOMS, PREMIUM_ROOMS);
         return open(topic, RoomOrigin.SHARED, initiator, null, null);
@@ -86,7 +88,7 @@ public class RoomService {
 
     /** Le salon d'un défi accepté ou d'un appariement : déjà jugé. */
     RoomIdentifier open(TopicIdentifier topic, RoomOrigin origin, PlayerIdentifier initiator, @Nullable PlayerIdentifier second, @Nullable BotDifficulty bot) {
-        PlayedTopic played = PlayedTopic.of(topics.find(topic).orElseThrow(RoomService::unavailable));
+        PlayedTopic played = PlayedTopic.of(topics.find(topic).orElseThrow(TopicUnavailable::new));
         return rooms.save(new Room(played, origin, initiator, second, bot, clock.instant())).getId();
     }
 
@@ -98,7 +100,7 @@ public class RoomService {
             }
             requirePublished(room.getTopic().getId());
             if (room.getOrigin() == RoomOrigin.SHARED && blocks.between(room.getInitiator().getId(), player)) {
-                throw new Problem(HttpStatus.FORBIDDEN, "urn:joutio:player:unavailable", "This action is not available with this player");
+                throw new PlayerUnavailable();
             }
             room.enter(player);
             room.players().stream().filter(it -> !it.equals(player) && !visits.online(it)).forEach(room::leave);
@@ -187,22 +189,17 @@ public class RoomService {
 
     private void requirePublished(TopicIdentifier topic) {
         if (topics.find(topic).filter(Topic::published).isEmpty()) {
-            throw unavailable();
+            throw new TopicUnavailable();
         }
-    }
-
-    private static Problem unavailable() {
-        return new Problem(HttpStatus.BAD_REQUEST, "urn:joutio:topic:unavailable", "This topic cannot be played");
     }
 
     private static void requireQuota(int open, int limit, int premiumLimit) {
         if (open >= limit) {
-            throw new Problem(HttpStatus.TOO_MANY_REQUESTS, "urn:joutio:room:quotaExceeded", "The player has reached the maximum number of open rooms",
-                    Map.of("limit", limit, "premiumLimit", premiumLimit));
+            throw new RoomQuotaExceeded(limit, premiumLimit);
         }
     }
 
     private void change(RoomIdentifier id, UnaryOperator<Room> change) {
-        rooms.save(change.apply(rooms.findById(id).orElseThrow(() -> new Problem(HttpStatus.NOT_FOUND, "urn:joutio:room:notFound", "La salle " + id.id() + " n'existe pas"))));
+        rooms.save(change.apply(rooms.findById(id).orElseThrow(RoomNotFound::new)));
     }
 }

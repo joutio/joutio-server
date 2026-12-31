@@ -9,7 +9,7 @@ import com.joutio.identity.identifier.SignInIdentifier;
 import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.SignInChannel;
 import com.joutio.identity.valueobject.SignInStep;
-import com.joutio.shared.exception.Problem;
+import com.joutio.shared.problem.Problem;
 import java.time.LocalDate;
 import java.util.UUID;
 import java.util.concurrent.Callable;

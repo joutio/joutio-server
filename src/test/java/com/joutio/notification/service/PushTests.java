@@ -158,6 +158,24 @@ class PushTests {
     }
 
     @Test
+    void aNewPlayerIsPushedToTheStaff() {
+        accounts.grantStaff(new AccountIdentifier(bob.id()));
+        PlayerIdentifier cleo = player();
+        awaitReactions();
+        sender.deliver();
+
+        assertThat(CALLS).singleElement().satisfies(call -> {
+            JsonNode message = json.readTree(call.body()).get(0);
+            assertThat(message.path("to").asString()).isEqualTo(token);
+            assertThat(message.path("body").asString()).isEqualTo("Un nouveau joueur vient de s'inscrire.");
+            assertThat(message.at("/data/type").asString()).isEqualTo("PLAYER_REGISTERED");
+            assertThat(message.at("/data/sourceId").asString()).isEqualTo(cleo.id().toString());
+        });
+        // Resté du staff, il recevrait l'inscription des joueurs des autres tests.
+        accounts.revokeStaff(new AccountIdentifier(bob.id()));
+    }
+
+    @Test
     void theReceiptIsReadFifteenMinutesLater() {
         challenge();
         sender.deliver();

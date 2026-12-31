@@ -30,6 +30,6 @@ public enum NotificationType {
 
     /** Part aussi sur le téléphone. */
     public boolean pushed() {
-        return this == CHALLENGE_RECEIVED || this == WIZZ || this == TOPIC_MEMBER_ADDED || this == CHAT_MESSAGE;
+        return this == CHALLENGE_RECEIVED || this == WIZZ || this == TOPIC_MEMBER_ADDED || this == CHAT_MESSAGE || this == PLAYER_REGISTERED;
     }
 }

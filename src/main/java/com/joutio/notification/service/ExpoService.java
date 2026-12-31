@@ -158,6 +158,9 @@ class ExpoService {
         if (message.getType() == NotificationType.CHAT_MESSAGE) {
             return "Ton adversaire t'a envoyé un message.";
         }
+        if (message.getType() == NotificationType.PLAYER_REGISTERED) {
+            return "Un nouveau joueur vient de s'inscrire.";
+        }
         return message.getGame() == null ? "Tu as reçu un nouveau défi." : "Ton adversaire te propose une revanche.";
     }
 

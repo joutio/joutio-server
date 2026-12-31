@@ -1,3 +1,9 @@
+## [0.8.0](https://github.com/joutio/joutio-server/compare/v0.7.0...v0.8.0) (2026-12-31)
+
+### Features
+
+* **matchmaking:** announce the start of a room once both players are there ([9297e4a](https://github.com/joutio/joutio-server/commit/9297e4a77302a95abb6fee24a7258640c4f46029))
+
 ## [0.7.0](https://github.com/joutio/joutio-server/compare/v0.6.0...v0.7.0) (2026-12-31)
 
 ### Features

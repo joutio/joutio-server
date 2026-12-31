@@ -8,6 +8,7 @@ import com.joutio.notification.event.NotificationEvent.NotificationCreated;
 import com.joutio.notification.identifier.PushMessageIdentifier;
 import com.joutio.notification.repository.Notifications;
 import com.joutio.notification.repository.PushMessages;
+import com.joutio.notification.valueobject.PushMessageRules;
 import com.joutio.notification.valueobject.PushOutcome;
 import com.joutio.notification.valueobject.PushStatus;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -32,8 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class PushMessageService {
-
-    private static final Duration KEPT = Duration.ofDays(7);
 
     private final PushMessages messages;
     private final Notifications notifications;
@@ -82,7 +81,7 @@ public class PushMessageService {
 
     @DomainEventHandler
     void on(DayHasPassed day) {
-        messages.deleteByCreatedAtBefore(clock.instant().minus(KEPT));
+        messages.deleteByCreatedAtBefore(PushMessageRules.STANDARD.forgottenBefore(clock.instant()));
     }
 
     @ApplicationModuleListener

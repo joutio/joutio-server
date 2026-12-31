@@ -3,9 +3,9 @@ package com.joutio.identity.aggregate;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.identifier.SignInIdentifier;
 import com.joutio.identity.valueobject.SignInChannel;
+import com.joutio.identity.valueobject.SignInRules;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
@@ -17,8 +17,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 @Getter
 public class SignIn extends AbstractAggregateRoot<SignIn> implements AggregateRoot<SignIn, SignInIdentifier> {
 
-    private static final Duration LIFETIME = Duration.ofMinutes(15);
-
     private final SignInIdentifier id;
     private final Association<Account, AccountIdentifier> account;
     private final @Enumerated(EnumType.STRING) SignInChannel channel;
@@ -28,7 +26,7 @@ public class SignIn extends AbstractAggregateRoot<SignIn> implements AggregateRo
         this.id = new SignInIdentifier(UUID.randomUUID());
         this.account = Association.forId(account);
         this.channel = channel;
-        this.expiresAt = now.plus(LIFETIME);
+        this.expiresAt = SignInRules.STANDARD.expiresAt(now);
     }
 
     public boolean open(SignInChannel channel, Instant now) {

@@ -7,6 +7,7 @@ import com.joutio.matchmaking.event.MatchmakingEvent.MatchmakingMatched;
 import com.joutio.matchmaking.event.MatchmakingEvent.MatchmakingSearchStarted;
 import com.joutio.matchmaking.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.valueobject.MatchmakingRules;
 import com.joutio.matchmaking.valueobject.MatchmakingStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -23,7 +24,6 @@ import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
@@ -33,8 +33,6 @@ import java.util.*;
  */
 @Getter
 public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements AggregateRoot<Matchmaking, MatchmakingIdentifier> {
-
-    private static final Duration SEARCH = Duration.ofSeconds(10);
 
     private final MatchmakingIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
@@ -72,7 +70,7 @@ public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements A
     public Matchmaking start(Instant now) {
         if (status == MatchmakingStatus.PREPARING) {
             status = MatchmakingStatus.SEARCHING;
-            deadlineAt = now.plus(SEARCH);
+            deadlineAt = MatchmakingRules.STANDARD.deadlineAt(now);
             registerEvent(new MatchmakingSearchStarted(id, player.getId(), now, deadlineAt));
         }
         return this;
@@ -113,7 +111,7 @@ public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements A
 
     /** Quand la recherche a démarré ; {@code null} tant qu'elle est en préparation. */
     public @Nullable Instant searchStartedAt() {
-        return deadlineAt == null ? null : deadlineAt.minus(SEARCH);
+        return deadlineAt == null ? null : MatchmakingRules.STANDARD.startedAt(deadlineAt);
     }
 
     /** Le début de la recherche, qui mesure l'attente ; une recherche jamais démarrée n'a que sa création. */

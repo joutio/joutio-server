@@ -15,13 +15,13 @@ import com.joutio.media.valueobject.AdminMediaPurge;
 import com.joutio.media.valueobject.AdminMediaStats;
 import com.joutio.media.valueobject.AdminMediaUsage;
 import com.joutio.media.valueobject.AdminMediaUsagePage;
+import com.joutio.media.valueobject.MediaAssetRules;
 import com.joutio.media.valueobject.MediaInventory;
 import com.joutio.media.valueobject.MediaOrigin;
 import com.joutio.media.valueobject.StoredObject;
 import com.joutio.media.valueobject.StoredPage;
 import com.joutio.shared.problem.Problem;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -57,8 +57,6 @@ public class MediaInventoryService {
     private static final int MAX_SIZE = 200;
     private static final int SCAN_PAGE_SIZE = 1000;
     private static final int MAX_SCAN_PAGES = 50;
-    private static final Duration UPLOAD_IN_PROGRESS = Duration.ofHours(1);
-    private static final Duration UNUSED_KEPT = Duration.ofDays(7);
 
     private final MediaService media;
     private final StorageService storage;
@@ -192,7 +190,7 @@ public class MediaInventoryService {
     /** Les envois assez vieux pour être terminés, qu'aucune ligne ne désigne. */
     private List<StoredObject> unrecorded(Scan scan, List<MediaAsset> rows) {
         Set<String> recorded = rows.stream().map(MediaAsset::getObjectKey).collect(Collectors.toSet());
-        Instant finished = clock.instant().minus(UPLOAD_IN_PROGRESS);
+        Instant finished = MediaAssetRules.STANDARD.uploadedBefore(clock.instant());
         return scan.objects().stream()
                 .filter(object -> MediaOrigin.UPLOAD.holds(object.key()))
                 .filter(object -> !recorded.contains(object.key()))
@@ -214,7 +212,7 @@ public class MediaInventoryService {
     }
 
     private Instant unusedSince() {
-        return clock.instant().minus(UNUSED_KEPT);
+        return MediaAssetRules.STANDARD.unusedSince(clock.instant());
     }
 
     private static Map<String, List<MediaAsset>> byKey(List<MediaAsset> rows) {

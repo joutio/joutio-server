@@ -6,8 +6,8 @@ import com.joutio.presence.event.VisitEvent.PlayerCameOnline;
 import com.joutio.presence.service.PlayerQueueService;
 import com.joutio.presence.service.VisitService;
 import com.joutio.presence.valueobject.PlayerQueue;
+import com.joutio.presence.valueobject.VisitRules;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -23,8 +23,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 class ArrivalService {
 
-    private static final Duration ANNOUNCED_AFTER = Duration.ofMinutes(15);
-
     private final PlayerQueueService messages;
     private final FollowService follows;
     private final VisitService visits;
@@ -34,7 +32,7 @@ class ArrivalService {
     @Async
     @TransactionalEventListener
     void on(PlayerCameOnline event) {
-        if (event.lastSeenAt() != null && event.lastSeenAt().isAfter(clock.instant().minus(ANNOUNCED_AFTER))) {
+        if (!VisitRules.STANDARD.announced(event.lastSeenAt(), clock.instant())) {
             return;
         }
         Set<PlayerIdentifier> connected = visits.connected(follows.followersOf(event.player()));

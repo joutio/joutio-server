@@ -8,8 +8,8 @@ import org.springframework.data.domain.Limit;
 import com.joutio.topic.aggregate.TopicPlay;
 import com.joutio.topic.event.TopicPlayed;
 import com.joutio.topic.repository.TopicPlays;
+import com.joutio.topic.valueobject.TopicPlayRules;
 import java.time.Clock;
-import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.event.annotation.DomainEventHandler;
@@ -24,8 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TopicPlayService {
 
-    private static final Duration TRENDING_WINDOW = Duration.ofHours(24);
-
     private final TopicPlays plays;
     private final TopicService topics;
     private final Topics catalog;
@@ -35,7 +33,7 @@ public class TopicPlayService {
     /** « En ce moment » : les sujets publiés les plus joués sur les dernières 24 h. */
     @Transactional(readOnly = true)
     public List<Topic> trending(int limit) {
-        return catalog.trending(clock.instant().minus(TRENDING_WINDOW), Limit.of(limit));
+        return catalog.trending(TopicPlayRules.STANDARD.trendingFrom(clock.instant()), Limit.of(limit));
     }
 
     @ApplicationModuleListener
@@ -49,6 +47,6 @@ public class TopicPlayService {
 
     @DomainEventHandler
     void on(DayHasPassed day) {
-        plays.deleteOlderThan(clock.instant().minus(Duration.ofDays(2)));
+        plays.deleteOlderThan(TopicPlayRules.STANDARD.forgottenBefore(clock.instant()));
     }
 }

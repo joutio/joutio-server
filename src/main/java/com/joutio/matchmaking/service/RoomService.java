@@ -12,27 +12,26 @@ import com.joutio.matchmaking.problem.RoomProblem.RoomAlreadyOpen;
 import com.joutio.matchmaking.problem.RoomProblem.RoomNotFound;
 import com.joutio.matchmaking.problem.RoomProblem.RoomQuotaExceeded;
 import com.joutio.matchmaking.repository.Rooms;
+import com.joutio.matchmaking.valueobject.EndedRules;
+import com.joutio.matchmaking.valueobject.Quota;
 import com.joutio.matchmaking.valueobject.RoomFailureReason;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
+import com.joutio.matchmaking.valueobject.RoomRules;
 import com.joutio.matchmaking.valueobject.RoomStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.event.BlockEvent.PlayerBlocked;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.problem.PlayerProblem.PlayerUnavailable;
 import com.joutio.player.service.BlockService;
-import com.joutio.player.service.PlayerService;
 import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
 import com.joutio.presence.service.VisitService;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.problem.TopicProblem.TopicUnavailable;
 import com.joutio.topic.service.TopicService;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -46,7 +45,6 @@ import org.jmolecules.event.annotation.DomainEventHandler;
 import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.MinuteHasPassed;
-import org.springframework.modulith.moments.SecondHasPassed;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,9 +54,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RoomService {
 
-    private static final int FREE_ROOMS = 5;
-    private static final int PREMIUM_ROOMS = 20;
-    private static final int BOT_ROOMS = 5;
     private static final PlayerIdentifier BOT = new PlayerIdentifier(AccountIdentifier.SYSTEM.id());
 
     private final Rooms rooms;
@@ -76,13 +71,13 @@ public class RoomService {
         if (open.stream().anyMatch(it -> it.getTopic().pointsTo(topic))) {
             throw new RoomAlreadyOpen();
         }
-        requireQuota(open.size(), accounts.premium(new AccountIdentifier(initiator.id())) ? PREMIUM_ROOMS : FREE_ROOMS, PREMIUM_ROOMS);
+        requireQuota(RoomOrigin.SHARED, open.size(), initiator);
         return open(topic, RoomOrigin.SHARED, initiator, null, null);
     }
 
     public RoomIdentifier train(PlayerIdentifier initiator, TopicIdentifier topic, BotDifficulty difficulty) {
         requirePublished(topic);
-        requireQuota(opened(initiator, RoomOrigin.BOT).size(), BOT_ROOMS, BOT_ROOMS);
+        requireQuota(RoomOrigin.BOT, opened(initiator, RoomOrigin.BOT).size(), initiator);
         return open(topic, RoomOrigin.BOT, initiator, BOT, difficulty);
     }
 
@@ -92,21 +87,18 @@ public class RoomService {
         return rooms.save(new Room(played, origin, initiator, second, bot, clock.instant())).getId();
     }
 
-    /** Le second entré lance la partie, sauf si l'autre a fermé l'app sans qu'on ait pu le voir partir. */
+    /** Un joueur qui a fermé l'app sans qu'on ait pu le voir partir sort d'abord : la partie ne se programme pas sans lui. */
     public void enter(RoomIdentifier id, PlayerIdentifier player) {
         change(id, room -> {
             if (!room.waiting() || room.present(player)) {
-                return room.enter(player);
+                return room.enter(player, clock.instant());
             }
             requirePublished(room.getTopic().getId());
             if (room.getOrigin() == RoomOrigin.SHARED && blocks.between(room.getInitiator().getId(), player)) {
                 throw new PlayerUnavailable();
             }
-            room.enter(player);
             room.players().stream().filter(it -> !it.equals(player) && !visits.online(it)).forEach(room::leave);
-            return room.ready() ? preparation.start(room)
-                    .map(game -> room.complete(game, clock.instant()))
-                    .orElseGet(() -> room.fail(RoomFailureReason.TOPIC_NOT_AVAILABLE_IN_LANGUAGE, clock.instant())) : room;
+            return room.enter(player, clock.instant());
         });
     }
 
@@ -171,12 +163,25 @@ public class RoomService {
 
     @DomainEventHandler
     void on(MinuteHasPassed minute) {
-        rooms.deleteEndedBefore(clock.instant().minus(Duration.ofMinutes(2)));
+        rooms.deleteEndedBefore(EndedRules.STANDARD.forgottenBefore(clock.instant()));
     }
 
     @Transactional(readOnly = true)
     List<RoomIdentifier> overdue() {
         return rooms.findByStatusAndExpiresAtBefore(RoomStatus.WAITING_PLAYERS, clock.instant()).stream().map(Room::getId).toList();
+    }
+
+    /** Les salons dont l'heure de la partie est venue. */
+    @Transactional(readOnly = true)
+    List<RoomIdentifier> starting() {
+        return rooms.findByStatusAndStartsAtLessThanEqual(RoomStatus.WAITING_PLAYERS, clock.instant()).stream().map(Room::getId).toList();
+    }
+
+    /** Crée la partie, si son heure est venue. Un joueur sorti, revenu depuis, ou une annulation : sans effet. */
+    void start(RoomIdentifier id) {
+        rooms.findById(id).filter(it -> it.due(clock.instant())).ifPresent(room -> rooms.save(preparation.start(room)
+                .map(game -> room.complete(game, clock.instant()))
+                .orElseGet(() -> room.fail(RoomFailureReason.TOPIC_NOT_AVAILABLE_IN_LANGUAGE, clock.instant()))));
     }
 
     void expire(RoomIdentifier id) {
@@ -193,9 +198,11 @@ public class RoomService {
         }
     }
 
-    private static void requireQuota(int open, int limit, int premiumLimit) {
-        if (open >= limit) {
-            throw new RoomQuotaExceeded(limit, premiumLimit);
+    private void requireQuota(RoomOrigin origin, int open, PlayerIdentifier initiator) {
+        Quota quota = RoomRules.of(origin).quota();
+        boolean premium = accounts.premium(new AccountIdentifier(initiator.id()));
+        if (quota.reached(open, premium)) {
+            throw new RoomQuotaExceeded(quota.limit(premium), quota.premium());
         }
     }
 

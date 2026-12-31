@@ -6,6 +6,7 @@ import com.joutio.game.problem.GameProblem.GameNotFound;
 import com.joutio.game.repository.Games;
 import com.joutio.game.valueobject.CancelReason;
 import com.joutio.game.valueobject.GameHistoryFilter;
+import com.joutio.game.valueobject.GameRules;
 import com.joutio.game.valueobject.GameStatus;
 import com.joutio.game.valueobject.HeadToHead;
 import com.joutio.game.valueobject.Opponents;
@@ -21,7 +22,6 @@ import com.joutio.topic.identifier.QuestionIdentifier;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.Choice;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -45,8 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class GameService {
-
-    private static final Duration REPLAYED_AFTER = Duration.ofMinutes(1);
 
     private final Games games;
     private final VisitService visits;
@@ -150,11 +148,11 @@ public class GameService {
 
     /**
      * Contre un humain, quitter le jeu vaut abandon ; contre le bot, la partie se termine seule. Revenu entre-temps, le joueur
-     * continue. Un départ relancé après {@code REPLAYED_AFTER} ne dit plus rien du joueur : il ne fait rien perdre.
+     * continue.
      */
     @ApplicationModuleListener
     void on(PlayerWentOffline event) {
-        if (event.at().isAfter(clock.instant().minus(REPLAYED_AFTER)) && !visits.online(event.player())) {
+        if (GameRules.STANDARD.forfeits(event.at(), clock.instant()) && !visits.online(event.player())) {
             inProgress(event.player())
                     .stream()
                     .filter(game -> game.getBot() == null)

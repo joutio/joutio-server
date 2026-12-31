@@ -123,6 +123,12 @@ class MatchmakingTests {
         return rooms.waiting(ada).getFirst().getId();
     }
 
+    /** L'heure de la partie est venue : ce que fait l'horloge, sans l'attendre. */
+    void start(RoomIdentifier id) {
+        jdbc.sql("update room set starts_at = now() - interval '1 second' where id = ? and starts_at is not null").param(id.id()).update();
+        rooms.start(id);
+    }
+
     static void refused(ThrowingCallable action, int status, String code) {
         assertThatThrownBy(action).isInstanceOfSatisfying(Problem.class, it -> {
             assertThat(it.getStatusCode().value()).isEqualTo(status);
@@ -294,10 +300,13 @@ class MatchmakingTests {
 
     @Test
     void aRematchExpiresAfterTenSeconds() {
-        rooms.enter(rooms.train(ada, topic, BotDifficulty.NORMAL), ada);
+        RoomIdentifier training = rooms.train(ada, topic, BotDifficulty.NORMAL);
+        rooms.enter(training, ada);
+        start(training);
         RoomIdentifier id = accepted();
         rooms.enter(id, ada);
         rooms.enter(id, bob);
+        start(id);
         var rematch = challenges.issue(ada, bob, topic, room(id).getGame().getId());
         Instant issuedAt = Instant.now();
         await().atMost(Duration.ofSeconds(14)).until(() -> status(rematch).equals("EXPIRED"));
@@ -397,11 +406,13 @@ class MatchmakingTests {
         RoomIdentifier id = accepted();
         rooms.enter(id, ada);
         rooms.enter(id, bob);
+        start(id);
         GameIdentifier game = room(id).getGame().getId();
         refused(() -> challenges.issue(eve, ada, topic, game), 403, "challenge:rematchNotAllowed");
         refused(() -> challenges.issue(ada, eve, topic, game), 400, "challenge:invalidRematch");
         RoomIdentifier training = rooms.train(ada, topic, BotDifficulty.NORMAL);
         rooms.enter(training, ada);
+        start(training);
         refused(() -> challenges.issue(ada, bob, topic, room(training).getGame().getId()), 400, "challenge:invalidRematch");
         challenges.accept(challenges.issue(ada, bob, topic, game), bob);
         assertThat(rooms.waiting(bob)).extracting(Room::getOrigin).containsExactly(RoomOrigin.REMATCH);
@@ -448,13 +459,14 @@ class MatchmakingTests {
     }
 
     @Test
-    void theSecondPlayerToEnterStartsTheGame() {
+    void theGameStartsByItselfOnceBothPlayersAreThere() {
         RoomIdentifier id = accepted();
         rooms.enter(id, ada);
         rooms.enter(id, ada);
         assertThat(room(id).getStatus()).isEqualTo(RoomStatus.WAITING_PLAYERS);
         rooms.enter(id, bob);
-        assertThat(room(id).getStatus()).isEqualTo(RoomStatus.COMPLETED);
+        assertThat(room(id).getStatus()).isEqualTo(RoomStatus.WAITING_PLAYERS);
+        await().atMost(Duration.ofSeconds(8)).until(() -> room(id).getStatus() == RoomStatus.COMPLETED);
         assertThat(games.inProgress(ada)).extracting(it -> it.getId()).containsExactly(room(id).getGame().getId());
     }
 
@@ -463,6 +475,7 @@ class MatchmakingTests {
         RoomIdentifier id = rooms.share(ada, topic);
         rooms.enter(id, ada);
         rooms.enter(id, bob);
+        start(id);
         PlayerIdentifier eve = player();
         refused(() -> rooms.enter(id, eve), 400, "room:alreadyFull");
         rooms.enter(id, ada);
@@ -471,10 +484,33 @@ class MatchmakingTests {
     }
 
     @Test
-    void twoPlayersEnteringTogetherStartOneGame() {
+    void leavingBeforeTheStartKeepsTheRoomWaiting() {
+        RoomIdentifier id = accepted();
+        rooms.enter(id, ada);
+        rooms.enter(id, bob);
+        rooms.leave(id, bob);
+        start(id);
+        assertThat(room(id).getStatus()).isEqualTo(RoomStatus.WAITING_PLAYERS);
+        assertThat(games.inProgress(ada)).isEmpty();
+    }
+
+    @Test
+    void theSeatFreedInASharedRoomGoesToTheNextPlayer() {
+        PlayerIdentifier eve = player();
+        RoomIdentifier id = rooms.share(ada, topic);
+        rooms.enter(id, bob);
+        rooms.leave(id, bob);
+        rooms.enter(id, eve);
+        assertThat(room(id).players()).containsExactly(ada, eve);
+    }
+
+    @Test
+    void twoPlayersEnteringTogetherStartOneGameEvenOnTwoServers() {
         for (int i = 0; i < 20; i++) {
             RoomIdentifier id = accepted();
             Stream.of(ada, bob).map(it -> CompletableFuture.runAsync(() -> rooms.enter(id, it))).toList().forEach(CompletableFuture::join);
+            assertThat(room(id).getStartsAt()).isNotNull();
+            Stream.of(1, 2).map(it -> CompletableFuture.runAsync(() -> start(id))).toList().forEach(CompletableFuture::join);
             assertThat(room(id).getStatus()).isEqualTo(RoomStatus.COMPLETED);
             assertThat(games.inProgress(ada)).hasSize(i + 1);
         }
@@ -495,6 +531,7 @@ class MatchmakingTests {
         topic = topic(6);
         RoomIdentifier id = rooms.train(ada, topic, BotDifficulty.NORMAL);
         rooms.enter(id, ada);
+        start(id);
         assertThat(room(id).getStatus()).isEqualTo(RoomStatus.FAILED);
         assertThat(games.inProgress(ada)).isEmpty();
     }
@@ -503,7 +540,7 @@ class MatchmakingTests {
     void trainingStartsAsSoonAsThePlayerEnters() {
         RoomIdentifier id = rooms.train(ada, topic, BotDifficulty.NORMAL);
         rooms.enter(id, ada);
-        assertThat(room(id).getStatus()).isEqualTo(RoomStatus.COMPLETED);
+        await().atMost(Duration.ofSeconds(3)).until(() -> room(id).getStatus() == RoomStatus.COMPLETED);
     }
 
     @Test

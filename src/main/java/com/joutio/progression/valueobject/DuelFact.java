@@ -12,11 +12,8 @@ import org.jmolecules.ddd.types.ValueObject;
 public record DuelFact(GameIdentifier game, TopicIdentifier topic, PlayerIdentifier opponent, DuelOutcome outcome, DuelTally tally,
                        LocalDate day, Instant endedAt) implements ValueObject {
 
-    private static final int PERFECT = 160;
-    private static final int VICTORY_BONUS = 50;
-
     public int victoryBonus() {
-        return outcome == DuelOutcome.WIN ? VICTORY_BONUS : 0;
+        return DuelFactRules.STANDARD.victoryBonus(outcome);
     }
 
     public int xp() {
@@ -24,6 +21,6 @@ public record DuelFact(GameIdentifier game, TopicIdentifier topic, PlayerIdentif
     }
 
     public boolean perfect() {
-        return tally.score() >= PERFECT;
+        return DuelFactRules.STANDARD.perfect(tally.score());
     }
 }

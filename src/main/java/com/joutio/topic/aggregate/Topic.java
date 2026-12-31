@@ -45,6 +45,7 @@ import com.joutio.topic.valueobject.TopicCategory;
 import com.joutio.topic.valueobject.TopicDescription;
 import com.joutio.topic.valueobject.TopicName;
 import com.joutio.topic.valueobject.TopicPlan;
+import com.joutio.topic.valueobject.TopicRules;
 import com.joutio.topic.valueobject.TopicStatus;
 import com.joutio.topic.valueobject.TopicTitle;
 import com.joutio.topic.valueobject.UnpublicationReason;
@@ -67,7 +68,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
@@ -76,14 +76,12 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 
 /**
  * Un sujet de questions, rédigé par une équipe. Un brouillon peut n'avoir ni nom ni univers. Il se joue quand il est publié,
- * avec un nom (français ou anglais), un univers et au moins {@value #PLAYABLE} questions approuvées dans une même langue.
+ * avec un nom (français ou anglais), un univers et au moins sept questions approuvées dans une même langue.
  * Son créateur et ses administrateurs Premium le gèrent ; son créateur n'a pas plus de brouillons et ne publie pas plus de
  * sujets que son plan n'en permet, et au-delà ses sujets publiés sont gelés.
  */
 @Getter
 public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot<Topic, TopicIdentifier> {
-
-    public static final int PLAYABLE = 7;
 
     private final TopicIdentifier id;
     private final Association<Player, PlayerIdentifier> creator;
@@ -143,15 +141,10 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
             this.official = true;
             return this;
         }
-        if (!mayDraft(by, drafts)) {
+        if (!by.mayDraft(drafts)) {
             throw new DraftQuotaExceeded(TopicPlan.of(by.premium()));
         }
         return this;
-    }
-
-    /** Le staff n'a pas de plafond ; les autres, les brouillons de leur plan. */
-    public static boolean mayDraft(Requester by, long drafts) {
-        return by.staff() || drafts < TopicPlan.of(by.premium()).getMaxDraftTopics();
     }
 
     /** Le nom d'une langue ne se retire pas, il se remplace : un sujet publié garde donc toujours un nom. */
@@ -242,10 +235,10 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
         if (category == null) {
             throw new TopicCategoryRequired();
         }
-        if (playable < PLAYABLE) {
-            throw new TooFewApprovedQuestions(PLAYABLE, playable);
+        if (!TopicRules.STANDARD.playable(playable)) {
+            throw new TooFewApprovedQuestions(TopicRules.STANDARD.playableQuestions(), playable);
         }
-        if (!by.staff() && !createdBy(system())) {
+        if (!by.staff() && !createdBySystem()) {
             requireRoomToPublish(standing, counted);
         }
         status = TopicStatus.PUBLISHED;
@@ -367,7 +360,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
 
     /** Un créateur gratuit au-delà du plafond ne modifie plus ses sujets publiés ; rien n'est dépublié d'office. */
     public boolean frozen(CreatorStanding standing) {
-        return published() && !createdBy(system()) && standing.overQuota();
+        return published() && !createdBySystem() && standing.overQuota();
     }
 
     /** Ce que ce joueur peut faire du sujet ; ce que seule l'action peut juger (questions, plafonds, Premium du membre) n'y est pas. */
@@ -437,7 +430,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
      * @param playable les questions approuvées de la langue la mieux couverte
      */
     public Topic keepPlayable(long playable, UnpublicationReason reason, Instant now) {
-        if (published() && playable < PLAYABLE) {
+        if (published() && !TopicRules.STANDARD.playable(playable)) {
             status = TopicStatus.DRAFT;
             updatedAt = now;
             registerEvent(new TopicUnpublished(id, team(), reason, null, now));
@@ -460,7 +453,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
     public void requireRoomForAQuestion(Requester by, CreatorStanding standing, long counted) {
         requireUnfrozen(by, standing);
         int limit = standing.plan().getMaxQuestionsPerTopic();
-        if (!by.staff() && !createdBy(system()) && counted >= limit) {
+        if (!by.staff() && !createdBySystem() && counted >= limit) {
             throw new QuestionQuotaExceeded(limit);
         }
     }
@@ -480,26 +473,12 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
 
     /** Le nom dans la langue, sinon en français, sinon dans l'autre ; un brouillon sans nom en reçoit un par défaut. */
     public String name(Language language) {
-        return nameIn(names, language);
-    }
-
-    public static String nameIn(Map<Language, TopicName> names, Language language) {
-        return Stream.of(language, Language.FR, Language.EN)
-                .filter(names::containsKey)
-                .map(it -> names.get(it).name())
-                .findFirst()
-                .orElse(language == Language.FR ? "Sujet sans nom" : "Untitled topic");
+        return TopicName.in(names, language);
     }
 
     /** Le titre d'un palier dans la langue, sinon en français, sinon aucun. */
     public @Nullable String title(TitleTier tier, Language language) {
-        return titleIn(titles, tier, language);
-    }
-
-    public static @Nullable String titleIn(Set<TopicTitle> titles, TitleTier tier, Language language) {
-        return Stream.of(language, Language.FR)
-                .flatMap(it -> titles.stream().filter(title -> title.language() == it && title.tier() == tier))
-                .map(TopicTitle::title).findFirst().orElse(null);
+        return TopicTitle.in(titles, tier, language);
     }
 
     private boolean createdBy(PlayerIdentifier player) {
@@ -556,7 +535,7 @@ public class Topic extends AbstractAggregateRoot<Topic> implements AggregateRoot
         return this;
     }
 
-    private static PlayerIdentifier system() {
-        return new PlayerIdentifier(AccountIdentifier.SYSTEM.id());
+    private boolean createdBySystem() {
+        return createdBy(new PlayerIdentifier(AccountIdentifier.SYSTEM.id()));
     }
 }

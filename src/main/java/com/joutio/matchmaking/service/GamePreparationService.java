@@ -5,17 +5,19 @@ import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.Opponents;
 import com.joutio.game.valueobject.PlayedTopic;
 import com.joutio.matchmaking.aggregate.Room;
+import com.joutio.matchmaking.valueobject.DrawRules;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
+import com.joutio.progression.aggregate.TopicMastery;
 import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Question;
-import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.service.QuestionService;
 import com.joutio.topic.service.TopicService;
 import com.joutio.topic.valueobject.Difficulty;
+import com.joutio.topic.valueobject.TopicRules;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -42,7 +44,7 @@ class GamePreparationService {
         TopicIdentifier topic = room.getTopic().getId();
         List<PlayerIdentifier> humans = room.players();
         List<Question> drawn = questions.draw(topic, languages(humans), target(humans, topic), games.shown(topic, humans));
-        if (drawn.size() < Topic.PLAYABLE) {
+        if (!TopicRules.STANDARD.playable(drawn.size())) {
             return Optional.empty();
         }
         PlayerIdentifier first = room.getInitiator().getId();
@@ -52,7 +54,7 @@ class GamePreparationService {
     }
 
     boolean playable(TopicIdentifier topic, Collection<PlayerIdentifier> humans) {
-        return questions.playable(topic, languages(humans)) >= Topic.PLAYABLE;
+        return TopicRules.STANDARD.playable(questions.playable(topic, languages(humans)));
     }
 
     private Set<Language> languages(Collection<PlayerIdentifier> humans) {
@@ -61,20 +63,7 @@ class GamePreparationService {
 
     /** D'après l'XP moyenne sur le sujet de ceux qui y ont déjà joué. */
     private Difficulty target(Collection<PlayerIdentifier> humans, TopicIdentifier topic) {
-        OptionalDouble average = humans.stream().flatMap(it -> masteries.of(it, topic).stream()).mapToInt(it -> it.getXp()).average();
-        if (average.isEmpty()) {
-            return Difficulty.MEDIUM;
-        }
-        long xp = Math.round(average.getAsDouble());
-        if (xp >= 2_500) {
-            return Difficulty.EXPERT;
-        }
-        if (xp >= 1_000) {
-            return Difficulty.HARD;
-        }
-        if (xp >= 300) {
-            return Difficulty.MEDIUM;
-        }
-        return Difficulty.EASY;
+        OptionalDouble average = humans.stream().flatMap(it -> masteries.of(it, topic).stream()).mapToInt(TopicMastery::getXp).average();
+        return average.isEmpty() ? DrawRules.STANDARD.unknown() : DrawRules.STANDARD.difficulty(Math.round(average.getAsDouble()));
     }
 }

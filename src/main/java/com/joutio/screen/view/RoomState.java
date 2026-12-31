@@ -10,8 +10,8 @@ import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** Ce qui bouge dans un salon : son statut, les places, la partie créée ou le motif d'échec. */
-public record RoomState(RoomStatus status, Instant expiresAt, List<Place> places, @Nullable GameIdentifier gameId,
+/** Ce qui bouge dans un salon : son statut, les places, l'heure de la partie, la partie créée ou le motif d'échec. */
+public record RoomState(RoomStatus status, Instant expiresAt, List<Place> places, @Nullable Instant startsAt, @Nullable GameIdentifier gameId,
                         @Nullable RoomFailureReason failureReason) {
 
     public enum Role {INITIATOR, INVITEE, GUEST}
@@ -21,7 +21,7 @@ public record RoomState(RoomStatus status, Instant expiresAt, List<Place> places
 
     public static RoomState of(Room room) {
         return new RoomState(room.getStatus(), room.getExpiresAt(),
-                RoomScreen.seated(room).stream().map(player -> placeOf(room, player)).toList(),
+                RoomScreen.seated(room).stream().map(player -> placeOf(room, player)).toList(), room.getStartsAt(),
                 room.getGame() == null ? null : room.getGame().getId(), room.getFailureReason());
     }
 

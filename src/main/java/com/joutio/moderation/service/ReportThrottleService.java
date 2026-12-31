@@ -1,7 +1,7 @@
 package com.joutio.moderation.service;
 
+import com.joutio.moderation.valueobject.ReportThrottleRules;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -16,9 +16,6 @@ import org.jmolecules.ddd.annotation.Service;
 @RequiredArgsConstructor
 class ReportThrottleService {
 
-    private static final int MAX_PER_WINDOW = 5;
-    private static final Duration WINDOW = Duration.ofHours(1);
-
     record Sender(String form, String address) {}
 
     private final Clock clock;
@@ -30,10 +27,10 @@ class ReportThrottleService {
         AtomicBoolean admitted = new AtomicBoolean();
         recent.compute(sender, (key, sent) -> {
             Deque<Instant> kept = sent == null ? new ArrayDeque<>() : sent;
-            while (!kept.isEmpty() && kept.peekFirst().isBefore(now.minus(WINDOW))) {
+            while (!kept.isEmpty() && kept.peekFirst().isBefore(ReportThrottleRules.STANDARD.countedFrom(now))) {
                 kept.pollFirst();
             }
-            if (kept.size() < MAX_PER_WINDOW) {
+            if (ReportThrottleRules.STANDARD.admits(kept.size())) {
                 kept.addLast(now);
                 admitted.set(true);
             }

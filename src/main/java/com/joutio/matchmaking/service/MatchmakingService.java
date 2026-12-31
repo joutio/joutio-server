@@ -8,38 +8,30 @@ import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.matchmaking.problem.MatchmakingProblem.MatchmakingNotFound;
 import com.joutio.matchmaking.problem.MatchmakingProblem.PlayerNotInMatchmaking;
 import com.joutio.matchmaking.repository.Matchmakings;
+import com.joutio.matchmaking.valueobject.EndedRules;
+import com.joutio.matchmaking.valueobject.MatchmakingRules;
 import com.joutio.matchmaking.valueobject.MatchmakingStatus;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
-import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.BlockService;
-import com.joutio.player.service.PlayerService;
 import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.problem.TopicProblem.TopicUnavailable;
 import com.joutio.topic.service.TopicService;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
-import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.MinuteHasPassed;
-import org.springframework.modulith.moments.SecondHasPassed;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,10 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class MatchmakingService {
-
-    private static final int RATING_GAP = 400;
-    /** Au-delà, une recherche jamais démarrée est abandonnée (app fermée pendant le chargement). */
-    private static final Duration PREPARATION = Duration.ofMinutes(1);
 
     private final Matchmakings matchmakings;
     private final RoomService rooms;
@@ -114,9 +102,9 @@ public class MatchmakingService {
 
     @DomainEventHandler
     void on(MinuteHasPassed minute) {
-        matchmakings.findByStatusAndCreatedAtBefore(MatchmakingStatus.PREPARING, clock.instant().minus(PREPARATION))
+        matchmakings.findByStatusAndCreatedAtBefore(MatchmakingStatus.PREPARING, MatchmakingRules.STANDARD.abandonedBefore(clock.instant()))
                 .forEach(it -> matchmakings.save(it.cancel(clock.instant())));
-        matchmakings.deleteEndedBefore(clock.instant().minus(Duration.ofMinutes(2)));
+        matchmakings.deleteEndedBefore(EndedRules.STANDARD.forgottenBefore(clock.instant()));
     }
 
     private Matchmaking own(MatchmakingIdentifier id, PlayerIdentifier player) {
@@ -139,7 +127,7 @@ public class MatchmakingService {
         }
         PlayerIdentifier player = search.getPlayer().getId();
         TopicIdentifier topic = search.getTopic().getId();
-        matchmakings.findOpponents(search.getTopic(), search.getPlayer(), search.getRating(), RATING_GAP, now).stream()
+        matchmakings.findOpponents(search.getTopic(), search.getPlayer(), search.getRating(), MatchmakingRules.STANDARD.ratingGap(), now).stream()
                 .filter(it -> !blocks.between(player, it.getPlayer().getId()) && preparation.playable(topic, List.of(player, it.getPlayer().getId())))
                 .findFirst()
                 .ifPresent(other -> {

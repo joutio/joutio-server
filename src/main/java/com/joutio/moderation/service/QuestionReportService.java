@@ -1,6 +1,7 @@
 package com.joutio.moderation.service;
 
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.moderation.valueobject.ReportedQuestionRules;
 import com.joutio.shared.exception.ConcurrentChange;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
@@ -42,7 +43,6 @@ import com.joutio.topic.service.QuestionService;
 import com.joutio.topic.service.TopicService;
 import com.joutio.topic.valueobject.Choice;
 import com.joutio.topic.valueobject.Wording;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
@@ -55,8 +55,6 @@ import org.hibernate.Hibernate;
 @RequiredArgsConstructor
 public class QuestionReportService {
 
-    /** Au-delà, un signalement ne compte plus pour la suspension. */
-    private static final Duration WINDOW = Duration.ofDays(7);
     private static final String QUESTION_DELETED = "QUESTION_DELETED";
 
     private final ReportedQuestions reportedQuestions;
@@ -73,8 +71,7 @@ public class QuestionReportService {
         ReportedQuestion reported = reportedQuestions.findByQuestion(Association.forId(id))
                 .orElseGet(() -> new ReportedQuestion(id, question.getTopic().getId(), question.getCreator().getId()));
         Instant now = clock.instant();
-        Instant window = now.minus(WINDOW);
-        Instant countedFrom = window.isAfter(question.countedFrom()) ? window : question.countedFrom();
+        Instant countedFrom = ReportedQuestionRules.STANDARD.countedFrom(question.countedFrom(), now);
         reportedQuestions.save(reported.report(reporter, played, reasons, comment, countedFrom, now));
     }
 

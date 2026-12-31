@@ -12,6 +12,7 @@ import com.joutio.progression.repository.AllDuelGains;
 import com.joutio.progression.valueobject.ActivityWindow;
 import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.DuelFact;
+import com.joutio.progression.valueobject.DuelGainsRules;
 import com.joutio.progression.valueobject.DuelOutcome;
 import com.joutio.progression.valueobject.PlayedDay;
 import com.joutio.shared.exception.ConcurrentChange;
@@ -37,8 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class DuelGainsService {
-
-    private static final int RATED_DUELS_A_DAY = 2;
 
     private final AllDuelGains gains;
     private final PlayerRatingService ratings;
@@ -101,7 +100,7 @@ public class DuelGainsService {
         DuelFact duel = new DuelFact(event.game(), event.topic(), opponent, outcome(event.winner(), player), tally,
                 properties.dayOf(event.endedAt()), event.endedAt());
         Set<TitleTier> tiers = masteries.played(player, duel);
-        boolean rated = gains.countByPlayerAndOpponentAndDayAndRatedTrue(Association.forId(player), Association.forId(opponent), duel.day()) < RATED_DUELS_A_DAY;
+        boolean rated = DuelGainsRules.STANDARD.rated(gains.countByPlayerAndOpponentAndDayAndRatedTrue(Association.forId(player), Association.forId(opponent), duel.day()));
         int after = rated ? ratings.played(player, opponentRating, duel.outcome()).getRating() : rating;
         boolean opensDay = statistics.of(player).opensDay(duel.day());
         int dayStreak = statistics.played(player, duel).getDayStreak();

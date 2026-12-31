@@ -9995,6 +9995,7 @@
           "failureReason",
           "gameId",
           "places",
+          "startsAt",
           "status"
         ],
         "type": "object",
@@ -10023,6 +10024,11 @@
             "items": {
               "$ref": "#/components/schemas/RoomStatePlace"
             }
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           },
           "gameId": {
             "type": "string",

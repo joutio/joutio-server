@@ -10,6 +10,7 @@ import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.configuration.TopicProperties;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.Difficulty;
+import com.joutio.topic.valueobject.TopicRules;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -96,7 +97,7 @@ class StarterFileServiceTests {
             assertThat(topic.published()).isTrue();
             assertThat(topic.isOfficial()).isTrue();
             List<Question> drawn = questions.draw(id, List.of(Language.FR), Difficulty.MEDIUM, Set.of());
-            assertThat(drawn).hasSize(Topic.PLAYABLE);
+            assertThat(drawn).hasSize(TopicRules.STANDARD.playableQuestions());
             assertThat(questionsOf(id)).as(resource.getFilename()).isEqualTo(file.questions().size());
             installed += questionsOf(id);
         }

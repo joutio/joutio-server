@@ -32,6 +32,8 @@ public interface Rooms extends Repository<Room, RoomIdentifier> {
 
     List<Room> findByStatusAndExpiresAtBefore(RoomStatus status, Instant limit);
 
+    List<Room> findByStatusAndStartsAtLessThanEqual(RoomStatus status, Instant now);
+
     @Modifying
     @Query("delete from Room r where r.endedAt < :limit")
     void deleteEndedBefore(Instant limit);

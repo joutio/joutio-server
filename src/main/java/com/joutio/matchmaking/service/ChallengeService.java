@@ -9,7 +9,10 @@ import com.joutio.identity.service.AccountService;
 import com.joutio.matchmaking.aggregate.Challenge;
 import com.joutio.matchmaking.identifier.ChallengeIdentifier;
 import com.joutio.matchmaking.repository.Challenges;
+import com.joutio.matchmaking.valueobject.ChallengeRules;
 import com.joutio.matchmaking.valueobject.ChallengeStatus;
+import com.joutio.matchmaking.valueobject.EndedRules;
+import com.joutio.matchmaking.valueobject.Quota;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
 import com.joutio.player.event.BlockEvent.PlayerBlocked;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
@@ -21,22 +24,18 @@ import com.joutio.matchmaking.problem.ChallengeProblem.InvalidRematch;
 import com.joutio.matchmaking.problem.ChallengeProblem.OpponentDeleted;
 import com.joutio.matchmaking.problem.ChallengeProblem.OpponentSuspended;
 import com.joutio.matchmaking.problem.ChallengeProblem.RematchNotAllowed;
-import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.problem.PlayerProblem.PlayerNotFound;
 import com.joutio.player.problem.PlayerProblem.PlayerUnavailable;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.shared.exception.ConcurrentChange;
-import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.problem.TopicProblem.TopicUnavailable;
 import com.joutio.topic.service.TopicService;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -44,9 +43,7 @@ import java.util.stream.Stream;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
@@ -62,9 +59,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Retryable(predicate = ConcurrentChange.class, delay = 20, jitter = 10)
 @RequiredArgsConstructor
 public class ChallengeService {
-
-    private static final int FREE = 5;
-    private static final int PREMIUM = 20;
 
     private final Challenges challenges;
     private final RoomService rooms;
@@ -91,9 +85,10 @@ public class ChallengeService {
         if (pending.stream().anyMatch(it -> it.getTopic().pointsTo(topic) && (it.getOpponent().pointsTo(opponent) || it.getIssuer().pointsTo(opponent)))) {
             throw new ChallengeAlreadyPending();
         }
-        int limit = accounts.premium(new AccountIdentifier(issuer.id())) ? PREMIUM : FREE;
-        if (pending.stream().filter(it -> it.getIssuer().pointsTo(issuer)).count() >= limit) {
-            throw new ChallengeQuotaExceeded(limit, PREMIUM);
+        Quota quota = ChallengeRules.of(challenge.getRematchOf() != null).pending();
+        boolean premium = accounts.premium(new AccountIdentifier(issuer.id()));
+        if (quota.reached(pending.stream().filter(it -> it.getIssuer().pointsTo(issuer)).count(), premium)) {
+            throw new ChallengeQuotaExceeded(quota.limit(premium), quota.premium());
         }
         return challenges.save(challenge).getId();
     }
@@ -191,7 +186,7 @@ public class ChallengeService {
 
     @DomainEventHandler
     void on(MinuteHasPassed minute) {
-        challenges.deleteEndedBefore(clock.instant().minus(Duration.ofMinutes(2)));
+        challenges.deleteEndedBefore(EndedRules.STANDARD.forgottenBefore(clock.instant()));
     }
 
     private void requireChallengeable(PlayerIdentifier opponent) {

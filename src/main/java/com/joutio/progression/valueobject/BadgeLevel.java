@@ -14,6 +14,11 @@ public record BadgeLevel(@Enumerated(EnumType.STRING) Badge badge, @Enumerated(E
         }
     }
 
+    /** Le premier palier d'un badge : le seul, pour un exploit. */
+    public static BadgeLevel first(Badge badge) {
+        return new BadgeLevel(badge, badge.tiers().getFirst());
+    }
+
     /** La cible du compteur à ce palier. */
     public int target() {
         return badge.target(tier);

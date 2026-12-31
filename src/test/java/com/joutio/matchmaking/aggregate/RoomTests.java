@@ -35,8 +35,8 @@ class RoomTests {
     void aMatchedRoomExpiresAfterTenSecondsUnlessBothPlayersCame() {
         Room alone = new Room(GameFixtures.played(topic), RoomOrigin.MATCHMAKING, ada, bob, null, NOW);
         Room joined = new Room(GameFixtures.played(topic), RoomOrigin.MATCHMAKING, ada, bob, null, NOW);
-        alone.enter(ada);
-        joined.enter(ada).enter(bob);
+        alone.enter(ada, NOW);
+        joined.enter(ada, NOW).enter(bob, NOW);
         assertThat(alone.expire(NOW.plusSeconds(9)).getStatus()).isEqualTo(RoomStatus.WAITING_PLAYERS);
         assertThat(alone.expire(NOW.plusSeconds(10)).getStatus()).isEqualTo(RoomStatus.EXPIRED);
         assertThat(joined.expire(NOW.plusSeconds(10)).getStatus()).isEqualTo(RoomStatus.WAITING_PLAYERS);
@@ -44,32 +44,70 @@ class RoomTests {
 
     @Test
     void aNamedRoomRefusesAnOutsider() {
-        refused(() -> named.enter(eve), 403, "room:notInvited");
+        refused(() -> named.enter(eve, NOW), 403, "room:notInvited");
     }
 
     @Test
     void aSharedRoomTakesTheFirstGuestAndRefusesAThird() {
-        shared.enter(bob).leave(bob);
-        refused(() -> shared.enter(eve), 400, "room:alreadyFull");
-        assertThat(shared.enter(bob).present(bob)).isTrue();
+        shared.enter(bob, NOW);
+        refused(() -> shared.enter(eve, NOW), 400, "room:alreadyFull");
+    }
+
+    @Test
+    void theGuestOfASharedRoomFreesTheSeatByLeaving() {
+        shared.enter(ada, NOW).enter(bob, NOW).leave(bob);
+        assertThat(shared.players()).containsExactly(ada);
+        assertThat(shared.enter(eve, NOW).present(eve)).isTrue();
+        assertThat(shared.leave(ada).players()).containsExactly(ada, eve);
+    }
+
+    @Test
+    void theGameStartsFourSecondsAfterTheSecondPlayerCame() {
+        named.enter(ada, NOW);
+        assertThat(named.getStartsAt()).isNull();
+        named.enter(bob, NOW);
+        assertThat(named.due(NOW.plusMillis(3_999))).isFalse();
+        assertThat(named.due(NOW.plusSeconds(4))).isTrue();
+    }
+
+    @Test
+    void leavingStopsTheStartAndComingBackGivesTheWholeDelayAgain() {
+        named.enter(ada, NOW).enter(bob, NOW).leave(bob);
+        assertThat(named.getStartsAt()).isNull();
+        assertThat(named.due(NOW.plusSeconds(4))).isFalse();
+        named.enter(bob, NOW.plusSeconds(60));
+        assertThat(named.getStartsAt()).isEqualTo(NOW.plusSeconds(64));
+    }
+
+    @Test
+    void aCancelledRoomNeverStarts() {
+        named.enter(ada, NOW).enter(bob, NOW).cancel(bob, NOW);
+        assertThat(named.due(NOW.plusSeconds(4))).isFalse();
+    }
+
+    @Test
+    void aMatchedRoomAndATrainingStartAtOnce() {
+        Room matched = new Room(GameFixtures.played(topic), RoomOrigin.MATCHMAKING, ada, bob, null, NOW);
+        assertThat(matched.enter(ada, NOW).enter(bob, NOW).due(NOW)).isTrue();
+        assertThat(training().enter(ada, NOW).due(NOW)).isTrue();
     }
 
     @Test
     void aStartedGameStillRefusesAnOutsiderAndIgnoresItsPlayers() {
         GameIdentifier game = new GameIdentifier(UUID.randomUUID());
-        shared.enter(ada).enter(bob).complete(game, NOW);
-        named.enter(ada).enter(bob).complete(game, NOW);
-        refused(() -> shared.enter(eve), 400, "room:alreadyFull");
-        refused(() -> named.enter(eve), 403, "room:notInvited");
-        shared.enter(ada).enter(bob);
-        named.enter(ada).enter(bob);
+        shared.enter(ada, NOW).enter(bob, NOW).complete(game, NOW);
+        named.enter(ada, NOW).enter(bob, NOW).complete(game, NOW);
+        refused(() -> shared.enter(eve, NOW), 400, "room:alreadyFull");
+        refused(() -> named.enter(eve, NOW), 403, "room:notInvited");
+        shared.enter(ada, NOW).enter(bob, NOW);
+        named.enter(ada, NOW).enter(bob, NOW);
         assertThat(shared.getStatus()).isEqualTo(RoomStatus.COMPLETED);
     }
 
     @Test
     void leavingKeepsTheSeatAndNeverFails() {
         named.leave(ada).leave(eve);
-        named.enter(ada).leave(ada).leave(ada);
+        named.enter(ada, NOW).leave(ada).leave(ada);
         assertThat(named.present(ada)).isFalse();
         assertThat(named.players()).containsExactly(ada, bob);
     }
@@ -82,18 +120,18 @@ class RoomTests {
 
     @Test
     void thereIsNobodyToCallWithoutAnAbsentHuman() {
-        refused(() -> shared.enter(ada).remind(ada, NOW), 400, "room:reminderUnavailable");
-        refused(() -> training().enter(ada).remind(ada, NOW), 400, "room:reminderUnavailable");
-        named.enter(ada).enter(bob);
+        refused(() -> shared.enter(ada, NOW).remind(ada, NOW), 400, "room:reminderUnavailable");
+        refused(() -> training().enter(ada, NOW).remind(ada, NOW), 400, "room:reminderUnavailable");
+        named.enter(ada, NOW).enter(bob, NOW);
         refused(() -> named.remind(ada, NOW), 400, "room:reminderUnavailable");
     }
 
     @Test
     void eachPlayerCallsTheOtherEveryTenSeconds() {
-        named.enter(ada).remind(ada, NOW);
+        named.enter(ada, NOW).remind(ada, NOW);
         refused(() -> named.remind(ada, NOW.plusSeconds(9)), 400, "room:reminderCooldown");
         named.remind(ada, NOW.plusSeconds(10)).leave(ada);
-        named.enter(bob).remind(bob, NOW.plusSeconds(11));
+        named.enter(bob, NOW).remind(bob, NOW.plusSeconds(11));
         assertThat(named.remindableAt(bob)).isEqualTo(NOW.plusSeconds(21));
     }
 
@@ -111,13 +149,13 @@ class RoomTests {
     @Test
     void theGuestOfASharedRoomCancelsOnlyOnceSeated() {
         refused(() -> shared.cancel(bob, NOW), 400, "room:playerNotInRoom");
-        assertThat(shared.enter(bob).cancel(bob, NOW).getStatus()).isEqualTo(RoomStatus.CANCELLED);
+        assertThat(shared.enter(bob, NOW).cancel(bob, NOW).getStatus()).isEqualTo(RoomStatus.CANCELLED);
     }
 
     @Test
     void anEndedRoomIgnoresEveryGesture() {
         named.cancel(NOW);
-        named.enter(ada).enter(eve).leave(ada).remind(eve, NOW).expire(NOW.plus(Duration.ofDays(2)));
+        named.enter(ada, NOW).enter(eve, NOW).leave(ada).remind(eve, NOW).expire(NOW.plus(Duration.ofDays(2)));
         assertThat(named.getStatus()).isEqualTo(RoomStatus.CANCELLED);
     }
 
@@ -131,6 +169,6 @@ class RoomTests {
     void theBotIsThereFromTheStartAndIsNotAPlayerOfTheRoom() {
         Room training = training();
         assertThat(training.players()).containsExactly(ada);
-        assertThat(training.enter(ada).ready()).isTrue();
+        assertThat(training.enter(ada, NOW).ready()).isTrue();
     }
 }

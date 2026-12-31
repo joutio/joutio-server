@@ -27,6 +27,7 @@ import com.joutio.topic.valueobject.Choice;
 import com.joutio.topic.valueobject.CreatorStanding;
 import com.joutio.topic.valueobject.Difficulty;
 import com.joutio.topic.valueobject.QuestionAction;
+import com.joutio.topic.valueobject.QuestionRules;
 import com.joutio.topic.valueobject.QuestionStatus;
 import com.joutio.topic.valueobject.Requester;
 import com.joutio.topic.valueobject.SearchText;
@@ -59,9 +60,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
  */
 @Getter
 public class Question extends AbstractAggregateRoot<Question> implements AggregateRoot<Question, QuestionIdentifier> {
-
-    /** En dessous, l'échantillon est trop petit pour juger de la difficulté. */
-    private static final int ENOUGH_ANSWERS = 10;
 
     private final QuestionIdentifier id;
     private final Association<Topic, TopicIdentifier> topic;
@@ -359,7 +357,7 @@ public class Question extends AbstractAggregateRoot<Question> implements Aggrega
     public Question answered(int answers, int correctAnswers) {
         this.answers += answers;
         this.correctAnswers += correctAnswers;
-        if (this.answers >= ENOUGH_ANSWERS) {
+        if (QuestionRules.STANDARD.judgeable(this.answers)) {
             Difficulty observed = Difficulty.of(100.0 * this.correctAnswers / this.answers);
             if (observed != difficulty) {
                 difficulty = observed;

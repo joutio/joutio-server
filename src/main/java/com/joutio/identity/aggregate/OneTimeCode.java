@@ -3,10 +3,10 @@ package com.joutio.identity.aggregate;
 import com.joutio.identity.identifier.OneTimeCodeIdentifier;
 import com.joutio.identity.valueobject.CodePurpose;
 import com.joutio.identity.valueobject.Email;
+import com.joutio.identity.valueobject.OneTimeCodeRules;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Version;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -21,11 +21,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
  */
 @Getter
 public class OneTimeCode extends AbstractAggregateRoot<OneTimeCode> implements AggregateRoot<OneTimeCode, OneTimeCodeIdentifier> {
-
-    private static final Duration LIFETIME = Duration.ofMinutes(10);
-    private static final Duration BEFORE_ANOTHER = Duration.ofSeconds(60);
-    private static final int MAX_ATTEMPTS = 5;
-    private static final int MAX_SIGN_IN_CODES_PER_DAY = 10;
 
     private final OneTimeCodeIdentifier id;
     private final Email email;
@@ -75,15 +70,15 @@ public class OneTimeCode extends AbstractAggregateRoot<OneTimeCode> implements A
     }
 
     public boolean usable(Instant now) {
-        return !spent && attempts < MAX_ATTEMPTS && now.isBefore(sentAt.plus(LIFETIME));
+        return !spent && OneTimeCodeRules.STANDARD.usable(sentAt, attempts, now);
     }
 
     public boolean tooSoonForAnother(Instant now) {
-        return !spent && now.isBefore(sentAt.plus(BEFORE_ANOTHER));
+        return !spent && OneTimeCodeRules.STANDARD.tooSoonForAnother(sentAt, now);
     }
 
     public boolean dailyLimitReached(Instant now) {
-        return purpose == CodePurpose.SIGN_IN && sentThatDay >= MAX_SIGN_IN_CODES_PER_DAY && sentOn(now);
+        return sentOn(now) && OneTimeCodeRules.STANDARD.dailyLimitReached(purpose, sentThatDay);
     }
 
     private boolean sentOn(Instant now) {

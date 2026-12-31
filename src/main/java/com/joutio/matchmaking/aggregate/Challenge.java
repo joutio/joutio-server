@@ -14,6 +14,7 @@ import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeNotAllowed;
 import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeNotPending;
 import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeReminderCooldown;
 import com.joutio.matchmaking.problem.ChallengeProblem.ChallengeSelf;
+import com.joutio.matchmaking.valueobject.ChallengeRules;
 import com.joutio.matchmaking.valueobject.ChallengeStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -22,11 +23,8 @@ import com.joutio.topic.identifier.TopicIdentifier;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Version;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Stream;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
@@ -36,10 +34,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 /** Un défi d'un joueur à un autre, ou la revanche d'une partie. Accepté, il ouvre leur salon. */
 @Getter
 public class Challenge extends AbstractAggregateRoot<Challenge> implements AggregateRoot<Challenge, ChallengeIdentifier> {
-
-    private static final Duration ANSWER = Duration.ofDays(1);
-    private static final Duration REMATCH_ANSWER = Duration.ofSeconds(10);
-    private static final Duration REMINDER_COOLDOWN = Duration.ofMinutes(10);
 
     private final ChallengeIdentifier id;
     private final Association<Player, PlayerIdentifier> issuer;
@@ -64,8 +58,8 @@ public class Challenge extends AbstractAggregateRoot<Challenge> implements Aggre
         this.topic = Association.forId(topic);
         this.rematchOf = rematchOf == null ? null : Association.forId(rematchOf);
         this.createdAt = now;
-        this.expiresAt = now.plus(rematchOf == null ? ANSWER : REMATCH_ANSWER);
-        this.remindableAt = now.plus(REMINDER_COOLDOWN);
+        this.expiresAt = rules().expiresAt(now);
+        this.remindableAt = rules().remindableAt(now);
         registerEvent(new ChallengeIssued(id, issuer, opponent, topic, rematchOf, expiresAt, now));
     }
 
@@ -92,7 +86,7 @@ public class Challenge extends AbstractAggregateRoot<Challenge> implements Aggre
             if (now.isBefore(remindableAt)) {
                 throw new ChallengeReminderCooldown(remindableAt);
             }
-            remindableAt = now.plus(REMINDER_COOLDOWN);
+            remindableAt = rules().remindableAt(now);
             registerEvent(new ChallengeReminded(id, issuer.getId(), opponent.getId(), topic.getId(), rematchOf == null ? null : rematchOf.getId(), expiresAt, now));
         }
         return this;
@@ -129,7 +123,11 @@ public class Challenge extends AbstractAggregateRoot<Challenge> implements Aggre
         }
     }
 
-    private static void require(Association<Player, PlayerIdentifier> expected, PlayerIdentifier player) {
+    private ChallengeRules rules() {
+        return ChallengeRules.of(rematchOf != null);
+    }
+
+    private void require(Association<Player, PlayerIdentifier> expected, PlayerIdentifier player) {
         if (!expected.pointsTo(player)) {
             throw new ChallengeNotAllowed();
         }

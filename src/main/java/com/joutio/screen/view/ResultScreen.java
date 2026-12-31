@@ -6,6 +6,7 @@ import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.game.valueobject.BotDifficulty;
 import com.joutio.game.valueobject.CancelReason;
 import com.joutio.game.valueobject.GameOutcome;
+import com.joutio.game.valueobject.GameRules;
 import com.joutio.game.valueobject.PlayedTopic;
 import com.joutio.game.valueobject.RoundStatus;
 import com.joutio.game.valueobject.Seat;
@@ -98,7 +99,7 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
         int speedBonus = correct.stream().mapToInt(it -> it.points(me) - it.basePoints()).sum();
         int fast = (int) correct.stream().filter(it -> it.fast(me)).count();
         int answered = (int) closed.stream().filter(it -> it.answered(me) && it.getAnswers().get(me).choice() != null).count();
-        return new Tally(basePoints, speedBonus, correct.size(), fast, answered, Round.LAST);
+        return new Tally(basePoints, speedBonus, correct.size(), fast, answered, GameRules.STANDARD.rounds());
     }
 
     /** Sans compte de l'adversaire, son Elo est celui du départ de la partie. */

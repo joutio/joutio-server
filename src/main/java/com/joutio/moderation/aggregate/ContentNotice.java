@@ -3,12 +3,12 @@ package com.joutio.moderation.aggregate;
 import com.joutio.moderation.event.ContentNoticeDecided;
 import com.joutio.moderation.event.ContentNoticeReceived;
 import com.joutio.moderation.identifier.ContentNoticeIdentifier;
-import com.joutio.moderation.problem.ContentNoticeProblem.ContentNoticeIncomplete;
 import com.joutio.moderation.problem.ContentNoticeProblem.GoodFaithRequired;
 import com.joutio.moderation.valueobject.ContentAddress;
 import com.joutio.moderation.valueobject.NoticeCategory;
 import com.joutio.moderation.valueobject.NoticeDecision;
 import com.joutio.moderation.valueobject.NoticeStatus;
+import com.joutio.moderation.valueobject.NoticeText;
 import com.joutio.moderation.valueobject.NotifierQuality;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -59,13 +59,13 @@ public class ContentNotice extends AbstractAggregateRoot<ContentNotice> implemen
             throw new GoodFaithRequired();
         }
         this.id = new ContentNoticeIdentifier(UUID.randomUUID());
-        this.notifierName = required(notifierName);
-        this.notifierEmail = required(notifierEmail);
+        this.notifierName = new NoticeText(notifierName).text();
+        this.notifierEmail = new NoticeText(notifierEmail).text();
         this.notifierQuality = quality;
-        this.contentUrl = required(contentUrl);
+        this.contentUrl = new NoticeText(contentUrl).text();
         this.topic = new ContentAddress(this.contentUrl).topic().<Association<Topic, TopicIdentifier>>map(Association::forId).orElse(null);
         this.category = category;
-        this.description = required(description);
+        this.description = new NoticeText(description).text();
         this.rightsEvidence = rightsEvidence == null || rightsEvidence.isBlank() ? null : rightsEvidence.strip();
         this.goodFaith = true;
         this.reporterUserId = reporter == null ? null : Association.forId(reporter);
@@ -76,18 +76,11 @@ public class ContentNotice extends AbstractAggregateRoot<ContentNotice> implemen
     /** La décision motivée de la modération ; une nouvelle remplace la précédente. */
     public ContentNotice decide(NoticeDecision decision, String reason, PlayerIdentifier by, Instant now) {
         this.decision = decision;
-        this.decisionReason = required(reason);
+        this.decisionReason = new NoticeText(reason).text();
         this.decidedBy = Association.forId(by);
         this.decidedAt = now;
         this.status = decision == NoticeDecision.REJECTED ? NoticeStatus.REJECTED : NoticeStatus.ACTIONED;
         registerEvent(new ContentNoticeDecided(id, decision, now));
         return this;
-    }
-
-    private static String required(@Nullable String value) {
-        if (value == null || value.isBlank()) {
-            throw new ContentNoticeIncomplete();
-        }
-        return value.strip();
     }
 }

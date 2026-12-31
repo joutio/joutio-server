@@ -12,6 +12,7 @@ import com.joutio.matchmaking.event.RoomEvent.RoomExpired;
 import com.joutio.matchmaking.event.RoomEvent.RoomFailed;
 import com.joutio.matchmaking.event.RoomEvent.RoomLeft;
 import com.joutio.matchmaking.event.RoomEvent.RoomReminded;
+import com.joutio.matchmaking.event.RoomEvent.RoomScheduled;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.matchmaking.problem.RoomProblem.PlayerNotInRoom;
 import com.joutio.matchmaking.problem.RoomProblem.PlayerNotInvited;
@@ -21,6 +22,7 @@ import com.joutio.matchmaking.problem.RoomProblem.RoomReminderNotAllowed;
 import com.joutio.matchmaking.problem.RoomProblem.RoomReminderUnavailable;
 import com.joutio.matchmaking.valueobject.RoomFailureReason;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
+import com.joutio.matchmaking.valueobject.RoomRules;
 import com.joutio.matchmaking.valueobject.RoomStatus;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
@@ -36,7 +38,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.Version;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -44,21 +45,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
 
-/** Le salon où deux joueurs s'attendent. La partie démarre dès qu'ils y sont tous les deux. */
+/**
+ * Le salon où deux joueurs s'attendent. Dès qu'ils y sont tous les deux, la partie a son heure : tout de suite après une
+ * recherche ou contre le robot, sinon après un court délai où chacun peut encore annuler ou sortir.
+ */
 @Getter
 public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<Room, RoomIdentifier> {
-
-    private static final Duration OPEN = Duration.ofDays(1);
-    /** Deux joueurs appariés ont ce temps pour se retrouver : ils viennent d'être là tous les deux. */
-    private static final Duration MATCHED_OPEN = Duration.ofSeconds(10);
-    private static final Duration CALL_COOLDOWN = Duration.ofSeconds(10);
 
     private final RoomIdentifier id;
     private final Association<Topic, TopicIdentifier> topic;
@@ -80,6 +78,8 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
     private @Enumerated(EnumType.STRING) RoomStatus status = RoomStatus.WAITING_PLAYERS;
     private final Instant createdAt;
     private final Instant expiresAt;
+    /** Quand la partie partira ; rien tant que les deux joueurs ne sont pas là. */
+    private @Nullable Instant startsAt;
     private @Nullable Instant endedAt;
     private @Nullable Association<Game, GameIdentifier> game;
     private @Nullable @Enumerated(EnumType.STRING) RoomFailureReason failureReason;
@@ -100,7 +100,7 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
         this.second = second == null ? null : Association.forId(second);
         this.secondPresent = bot != null;
         this.createdAt = now;
-        this.expiresAt = now.plus(origin == RoomOrigin.MATCHMAKING ? MATCHED_OPEN : OPEN);
+        this.expiresAt = RoomRules.of(origin).expiresAt(now);
         registerEvent(new RoomCreated(id, players()));
     }
 
@@ -110,7 +110,7 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
     }
 
     /** Déjà présent, ou salon terminé : sans effet. Une partie lancée refuse encore un inconnu. */
-    public Room enter(PlayerIdentifier player) {
+    public Room enter(PlayerIdentifier player, Instant now) {
         if (status == RoomStatus.COMPLETED) {
             requireSeat(player);
         }
@@ -127,18 +127,30 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
             secondPresent = true;
         }
         registerEvent(new RoomEntered(id, players(), player));
+        if (ready()) {
+            startsAt = RoomRules.of(origin).startsAt(now);
+            registerEvent(new RoomScheduled(id, players(), startsAt));
+        }
         return this;
     }
 
-    /** Il garde sa place. Absent, étranger au salon ou salon terminé : sans effet. */
+    /**
+     * La partie qui allait partir ne part plus. Il garde sa place, sauf l'invité d'un salon partagé : le lien sert de
+     * nouveau. Absent, étranger au salon ou salon terminé : sans effet.
+     */
     public Room leave(PlayerIdentifier player) {
         if (waiting() && present(player)) {
+            startsAt = null;
+            registerEvent(new RoomLeft(id, players(), player));
             if (initiator.pointsTo(player)) {
                 initiatorPresent = false;
             } else {
                 secondPresent = false;
+                if (origin == RoomOrigin.SHARED) {
+                    second = null;
+                    secondCalledAt = null;
+                }
             }
-            registerEvent(new RoomLeft(id, players(), player));
         }
         return this;
     }
@@ -199,7 +211,7 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
         return this;
     }
 
-    /** Les deux joueurs arrivés, la partie se prépare : le salon n'expire plus. */
+    /** Les deux joueurs arrivés, la partie va partir : le salon n'expire plus. */
     public Room expire(Instant now) {
         if (waiting() && !ready() && !now.isBefore(expiresAt)) {
             end(RoomStatus.EXPIRED, now);
@@ -210,6 +222,11 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
 
     public boolean ready() {
         return waiting() && initiatorPresent && secondPresent;
+    }
+
+    /** L'heure de la partie est venue. */
+    public boolean due(Instant now) {
+        return ready() && startsAt != null && !now.isBefore(startsAt);
     }
 
     public boolean waiting() {
@@ -223,7 +240,7 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
     /** Quand ce joueur pourra rappeler l'autre ; rien s'il ne l'a pas encore appelé. */
     public @Nullable Instant remindableAt(PlayerIdentifier caller) {
         Instant calledAt = initiator.pointsTo(caller) ? initiatorCalledAt : secondCalledAt;
-        return calledAt == null ? null : calledAt.plus(CALL_COOLDOWN);
+        return calledAt == null ? null : RoomRules.of(origin).remindableAt(calledAt);
     }
 
     /** Les joueurs humains assis, l'initiateur d'abord. */

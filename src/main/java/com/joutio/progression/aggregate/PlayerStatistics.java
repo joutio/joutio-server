@@ -13,6 +13,7 @@ import com.joutio.progression.valueobject.BadgeTier;
 import com.joutio.progression.valueobject.BadgeType;
 import com.joutio.progression.valueobject.DuelFact;
 import com.joutio.progression.valueobject.DuelOutcome;
+import com.joutio.progression.valueobject.PlayerStatisticsRules;
 import com.joutio.progression.valueobject.TopicTally;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Version;
@@ -30,9 +31,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 /** Ce qu'un joueur a accumulé contre des humains : son bilan, ses séries et les compteurs de ses badges. Un entraînement n'y compte pas. */
 @Getter
 public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> implements AggregateRoot<PlayerStatistics, PlayerStatisticsIdentifier> {
-
-    private static final int LIGHTNING = 5;
-    private static final int STREAK_MASTER = 10;
 
     private final PlayerStatisticsIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
@@ -125,16 +123,16 @@ public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> im
         Set<BadgeLevel> granted = new HashSet<>();
         granted.add(new BadgeLevel(Badge.MASTER, BadgeTier.FER));
         if (duel.outcome() == DuelOutcome.WIN) {
-            granted.add(feat(Badge.FIRST_WIN));
+            granted.add(BadgeLevel.first(Badge.FIRST_WIN));
         }
         if (duel.perfect()) {
-            granted.add(feat(Badge.PERFECT));
+            granted.add(BadgeLevel.first(Badge.PERFECT));
         }
-        if (duel.tally().fast() >= LIGHTNING) {
-            granted.add(feat(Badge.LIGHTNING));
+        if (PlayerStatisticsRules.STANDARD.lightning(duel.tally().fast())) {
+            granted.add(BadgeLevel.first(Badge.LIGHTNING));
         }
-        if (winStreak >= STREAK_MASTER) {
-            granted.add(feat(Badge.STREAK_MASTER));
+        if (PlayerStatisticsRules.STANDARD.streakMaster(winStreak)) {
+            granted.add(BadgeLevel.first(Badge.STREAK_MASTER));
         }
         return newBadges(granted, topics, held);
     }
@@ -142,10 +140,6 @@ public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> im
     /** Les paliers que ses compteurs font gagner en plus de ceux que le joueur a. */
     public Set<BadgeLevel> badges(TopicTally topics, Set<BadgeLevel> held) {
         return newBadges(Set.of(), topics, held);
-    }
-
-    private static BadgeLevel feat(Badge badge) {
-        return new BadgeLevel(badge, badge.tiers().getFirst());
     }
 
     /** Dans l'ordre du catalogue. Un badge de collection en compte un de plus : rangé en dernier, un seul passage suffit. */

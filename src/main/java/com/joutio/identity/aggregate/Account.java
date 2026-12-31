@@ -18,12 +18,11 @@ import com.joutio.identity.event.AccountEvent.SocialProviderLinked;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.problem.AccountProblem.AccountAlreadyDeleted;
 import com.joutio.identity.problem.AccountProblem.AccountAlreadySuspended;
-import com.joutio.identity.problem.AccountProblem.InvalidBirthDate;
 import com.joutio.identity.problem.AccountProblem.OwnAccountProtected;
 import com.joutio.identity.problem.AccountProblem.PremiumAlreadyActive;
 import com.joutio.identity.problem.AccountProblem.StaffAccountProtected;
 import com.joutio.identity.problem.AccountProblem.SystemAccountProtected;
-import com.joutio.identity.problem.AccountProblem.Underage;
+import com.joutio.identity.valueobject.AccountRules;
 import com.joutio.identity.valueobject.AccountStatus;
 import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.ModerationNote;
@@ -59,9 +58,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
  */
 @Getter
 public class Account extends AbstractAggregateRoot<Account> implements AggregateRoot<Account, AccountIdentifier> {
-    private static final int MIN_AGE = 15;
-    private static final int MAX_AGE = 120;
-
     private final AccountIdentifier id;
     private final Instant createdAt;
     private @Nullable Email email;
@@ -148,7 +144,7 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
         if (suspension(now).isPresent()) {
             throw new AccountAlreadySuspended();
         }
-        Suspension suspension = new Suspension(reason, note, by, now, end(term, now));
+        Suspension suspension = new Suspension(reason, note, by, now, term == null ? null : term.endsAt(now));
         suspensions.add(suspension);
         registerEvent(new AccountSuspended(id, suspension.getId(), now));
         return this;
@@ -173,7 +169,7 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
         if (premiums.stream().anyMatch(it -> it.active(now))) {
             throw new PremiumAlreadyActive();
         }
-        premiums.add(new Premium(source, by, now, end(term, now)));
+        premiums.add(new Premium(source, by, now, term == null ? null : term.endsAt(now)));
         registerEvent(new AccountPremiumGranted(id));
         return this;
     }
@@ -198,13 +194,7 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
     public Account updateBirthDate(LocalDate date, Instant now) {
         requireNotSystem();
         requireNotDeleted();
-        LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
-        if (date.isAfter(today) || date.plusYears(MAX_AGE + 1).compareTo(today) <= 0) {
-            throw new InvalidBirthDate();
-        }
-        if (date.plusYears(MIN_AGE).isAfter(today)) {
-            throw new Underage(MIN_AGE);
-        }
+        AccountRules.STANDARD.requireAge(date, LocalDate.ofInstant(now, ZoneOffset.UTC));
         if (!date.equals(birthDate)) {
             birthDate = date;
             registerEvent(new AccountBirthDateUpdated(id));
@@ -266,10 +256,6 @@ public class Account extends AbstractAggregateRoot<Account> implements Aggregate
             registerEvent(new AccountDeleted(id));
         }
         return this;
-    }
-
-    private static @Nullable Instant end(@Nullable ModerationTerm term, Instant now) {
-        return term == null ? null : now.plus(term.duration());
     }
 
     private void requireNotSystem() {

@@ -27,10 +27,10 @@ public record PlayedTopic(TopicIdentifier topicId, Map<Language, TopicName> name
     }
 
     public String name(Language language) {
-        return Topic.nameIn(names, language);
+        return TopicName.in(names, language);
     }
 
     public @Nullable String title(TitleTier tier, Language language) {
-        return Topic.titleIn(titles, tier, language);
+        return TopicTitle.in(titles, tier, language);
     }
 }

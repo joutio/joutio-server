@@ -4,6 +4,7 @@ import com.joutio.game.aggregate.Game;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.notification.identifier.PushMessageIdentifier;
 import com.joutio.notification.valueobject.NotificationType;
+import com.joutio.notification.valueobject.PushMessageRules;
 import com.joutio.notification.valueobject.PushOutcome;
 import com.joutio.notification.valueobject.PushStatus;
 import com.joutio.notification.valueobject.PushToken;
@@ -27,12 +28,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
  */
 @Getter
 public class PushMessage extends AbstractAggregateRoot<PushMessage> implements AggregateRoot<PushMessage, PushMessageIdentifier> {
-
-    private static final int ATTEMPTS = 5;
-    private static final Duration FIRST_RETRY = Duration.ofSeconds(5);
-    private static final Duration RECEIPT = Duration.ofMinutes(15);
-    /** Échéance d'une notification qui n'en a pas. */
-    private static final Duration TIME_TO_LIVE = Duration.ofHours(1);
 
     private final PushMessageIdentifier id;
     private final Association<Notification, com.joutio.notification.identifier.NotificationIdentifier> notification;
@@ -59,7 +54,7 @@ public class PushMessage extends AbstractAggregateRoot<PushMessage> implements A
         this.type = notification.getType();
         this.source = notification.getSource();
         this.game = notification.getGame();
-        this.expiresAt = notification.getExpiresAt() == null ? now.plus(TIME_TO_LIVE) : notification.getExpiresAt();
+        this.expiresAt = PushMessageRules.STANDARD.expiresAt(notification.getExpiresAt(), now);
         this.createdAt = now;
         this.dueAt = now;
     }
@@ -68,7 +63,7 @@ public class PushMessage extends AbstractAggregateRoot<PushMessage> implements A
     public PushMessage take(Duration lease, Instant now) {
         attempts++;
         dueAt = now.plus(lease);
-        if (attempts > ATTEMPTS) {
+        if (attempts > PushMessageRules.STANDARD.attempts()) {
             abandon();
         }
         return this;
@@ -85,7 +80,7 @@ public class PushMessage extends AbstractAggregateRoot<PushMessage> implements A
                 status = PushStatus.SENT;
                 ticket = outcome.ticket();
                 attempts = 0;
-                dueAt = now.plus(RECEIPT);
+                dueAt = PushMessageRules.STANDARD.receiptAt(now);
             }
             case DELIVERED -> status = PushStatus.DELIVERED;
             case RETRY -> retry(now);
@@ -100,10 +95,10 @@ public class PushMessage extends AbstractAggregateRoot<PushMessage> implements A
 
     private void retry(Instant now) {
         boolean expiredBeforeSending = status == PushStatus.PENDING && !now.isBefore(expiresAt);
-        if (attempts >= ATTEMPTS || expiredBeforeSending) {
+        if (attempts >= PushMessageRules.STANDARD.attempts() || expiredBeforeSending) {
             abandon();
             return;
         }
-        dueAt = now.plus(FIRST_RETRY.multipliedBy(1L << Math.max(0, attempts - 1)));
+        dueAt = PushMessageRules.STANDARD.retryAt(attempts, now);
     }
 }

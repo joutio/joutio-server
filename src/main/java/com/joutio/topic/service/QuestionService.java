@@ -35,6 +35,7 @@ import com.joutio.topic.valueobject.QuestionFilter;
 import com.joutio.topic.valueobject.QuestionStatus;
 import com.joutio.topic.valueobject.Requester;
 import com.joutio.topic.valueobject.SuspensionReason;
+import com.joutio.topic.valueobject.TopicRules;
 import com.joutio.topic.valueobject.UnpublicationReason;
 import com.joutio.topic.valueobject.Wording;
 import java.time.Clock;
@@ -256,7 +257,7 @@ public class QuestionService {
         candidates.sort(Comparator.comparing((Question it) -> played.contains(it.getId()))
                 .thenComparing(it -> it.getDifficulty() != target)
                 .thenComparing(it -> it.getDifficulty() != null));
-        return candidates.stream().limit(Topic.PLAYABLE).toList();
+        return candidates.stream().limit(TopicRules.STANDARD.playableQuestions()).toList();
     }
 
     /** Une partie se joue dans une langue : on compte celle qui a le plus de questions approuvées. */

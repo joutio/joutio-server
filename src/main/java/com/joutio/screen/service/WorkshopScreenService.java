@@ -39,6 +39,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import com.joutio.moderation.service.ContentNoticeService;
 import com.joutio.moderation.service.QuestionReportService;
+import com.joutio.topic.valueobject.TopicRules;
 import org.springframework.data.domain.Pageable;
 import org.jmolecules.ddd.annotation.Service;
 import org.jspecify.annotations.Nullable;
@@ -114,7 +115,7 @@ public class WorkshopScreenService {
                 role(topic, me),
                 topic.actionsOf(by, frozen),
                 frozen,
-                new PlayableItem((int) questions.playable(id), Topic.PLAYABLE),
+                new PlayableItem((int) questions.playable(id), TopicRules.STANDARD.playableQuestions()),
                 new QuestionCountItem(questions.counted(id), standing.plan().getMaxQuestionsPerTopic()),
                 todo(topic, me),
                 by.staff() ? notices.received(id) : null,
@@ -146,7 +147,7 @@ public class WorkshopScreenService {
                 TopicPlan.PREMIUM.getMaxDraftTopics(),
                 topics.mayDraft(me),
                 plan.getMaxQuestionsPerTopic(),
-                Topic.PLAYABLE,
+                TopicRules.STANDARD.playableQuestions(),
                 standing.overQuota());
     }
 

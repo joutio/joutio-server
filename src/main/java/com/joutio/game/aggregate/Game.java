@@ -19,6 +19,7 @@ import com.joutio.game.problem.GameProblem.ParticipantNotInGame;
 import com.joutio.game.problem.GameProblem.RoundMismatch;
 import com.joutio.game.valueobject.BotDifficulty;
 import com.joutio.game.valueobject.CancelReason;
+import com.joutio.game.valueobject.GameRules;
 import com.joutio.topic.valueobject.Choice;
 import com.joutio.game.valueobject.GameOutcome;
 import com.joutio.game.valueobject.GameStatus;
@@ -69,15 +70,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 @Getter
 public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<Game, GameIdentifier> {
 
-    /** Le temps laissé aux joueurs pour se dire prêts, chargement compris ; au-delà, la partie est annulée. */
-    private static final Duration READINESS = Duration.ofSeconds(5);
-    /** Entre le second « prêt » et la première annonce : la fin du face-à-face (1 s) se joue avant l'heure reçue. */
-    private static final Duration KICKOFF = Duration.ofMillis(1400);
-    /** Au-delà, la manche a été coupée par le serveur : elle est rejouée. */
-    private static final Duration INTERRUPTED = Duration.ofSeconds(5);
-    /** Au-delà, les joueurs sont partis : la partie est annulée, sans effet sur l'Elo ni l'XP. */
-    private static final Duration ABANDONED = Duration.ofSeconds(90);
-
     private final GameIdentifier id;
     private final Association<Topic, TopicIdentifier> topic;
     private final @ElementCollection @MapKeyEnumerated(EnumType.STRING) @MapKeyColumn(name = "language") Map<Language, TopicName> topicNames;
@@ -108,8 +100,8 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
     private @Version Long version;
 
     public Game(PlayedTopic played, Opponents opponents, List<Question> questions, RandomGenerator random, Instant now) {
-        if (questions.size() != Round.LAST) {
-            throw new NotEnoughQuestions(questions.size(), Round.LAST);
+        if (questions.size() != GameRules.STANDARD.rounds()) {
+            throw new NotEnoughQuestions(questions.size(), GameRules.STANDARD.rounds());
         }
         this.id = new GameIdentifier(UUID.randomUUID());
         this.topic = Association.forId(played.topicId());
@@ -125,13 +117,13 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
         this.firstRating = opponents.firstRating();
         this.secondRating = opponents.secondRating();
         this.bot = opponents.bot();
-        this.rounds = new ArrayList<>(IntStream.rangeClosed(1, Round.LAST).mapToObj(number -> {
+        this.rounds = new ArrayList<>(IntStream.rangeClosed(1, GameRules.STANDARD.rounds()).mapToObj(number -> {
             Question sheet = questions.get(number - 1);
             return new Round(number, sheet, bot == null ? null : bot.draw(sheet.getCorrect(), random));
         }).toList());
         this.createdAt = now;
         this.secondReady = bot != null;
-        this.nextStepAt = now.plus(READINESS);
+        this.nextStepAt = GameRules.STANDARD.readyBefore(now);
         registerEvent(new GameCreated(id, players(), nextStepAt));
     }
 
@@ -150,7 +142,7 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
             secondReady = true;
         }
         if (firstReady && secondReady) {
-            nextStepAt = rounds.getFirst().schedule(now.plus(KICKOFF));
+            nextStepAt = rounds.getFirst().schedule(GameRules.STANDARD.firstIntroAt(now));
             registerEvent(new GameScheduled(id, players(), nextStepAt));
         }
         return this;
@@ -213,7 +205,7 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
             return this;
         }
         Duration late = Duration.between(nextStepAt, now);
-        if (late.compareTo(ABANDONED) > 0) {
+        if (GameRules.STANDARD.abandoned(late)) {
             return cancel(CancelReason.GAME_STALLED, now);
         }
         Round round = rounds.get(currentRound - 1);
@@ -223,7 +215,7 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
             case ANNOUNCED -> start(round, now);
             case QUESTION_SHOWN -> reveal(round, now);
             case ANSWERABLE -> {
-                if (late.compareTo(INTERRUPTED) > 0) {
+                if (GameRules.STANDARD.interrupted(late)) {
                     yield start(round, now);
                 }
                 if (bot != null && !round.answered(Seat.SECOND)) {
@@ -262,7 +254,7 @@ public class Game extends AbstractAggregateRoot<Game> implements AggregateRoot<G
 
     private Game close(Round round, Instant now) {
         round.close(now);
-        if (round.getNumber() == Round.LAST) {
+        if (GameRules.STANDARD.last(round.getNumber())) {
             registerEvent(new RoundClosed(id, players(), round.getNumber(), null));
             return end(leader(), now);
         }

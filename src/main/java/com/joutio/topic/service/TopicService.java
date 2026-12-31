@@ -76,7 +76,7 @@ public class TopicService {
     /** Le joueur peut-il commencer un brouillon de plus ? */
     @Transactional(readOnly = true)
     public boolean mayDraft(PlayerIdentifier creator) {
-        return Topic.mayDraft(requester(creator), drafts(creator));
+        return requester(creator).mayDraft(drafts(creator));
     }
 
     private long drafts(PlayerIdentifier creator) {

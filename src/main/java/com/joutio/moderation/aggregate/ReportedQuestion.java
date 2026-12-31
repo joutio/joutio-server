@@ -11,6 +11,7 @@ import com.joutio.moderation.valueobject.PlayedQuestion;
 import com.joutio.moderation.valueobject.QuestionReportReasons;
 import com.joutio.moderation.valueobject.ReportComment;
 import com.joutio.moderation.valueobject.ReportOutcome;
+import com.joutio.moderation.valueobject.ReportedQuestionRules;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.topic.aggregate.Question;
@@ -35,9 +36,6 @@ import org.springframework.data.domain.AbstractAggregateRoot;
 /** Une question signalée, avec ses signalements : c'est ce qui se compte et se ferme. */
 @Getter
 public class ReportedQuestion extends AbstractAggregateRoot<ReportedQuestion> implements AggregateRoot<ReportedQuestion, ReportedQuestionIdentifier> {
-
-    /** Les signaleurs différents, sur la fenêtre, qui font suspendre la question. */
-    private static final int THRESHOLD = 3;
 
     private final ReportedQuestionIdentifier id;
     private final Association<Question, QuestionIdentifier> question;
@@ -68,7 +66,7 @@ public class ReportedQuestion extends AbstractAggregateRoot<ReportedQuestion> im
         reports.add(report);
         registerEvent(new QuestionReported(id, report.getId(), question.getId(), topic.getId(), open(), ++revision, now));
         long reporters = reports.stream().filter(it -> it.countsSince(countedFrom)).map(QuestionReport::getReporter).distinct().count();
-        if (reporters >= THRESHOLD) {
+        if (ReportedQuestionRules.STANDARD.suspends(reporters)) {
             registerEvent(new QuestionReportThresholdReached(id, question.getId(), topic.getId(),
                     reporters + " signalements distincts en 7 jour(s)", now));
         }

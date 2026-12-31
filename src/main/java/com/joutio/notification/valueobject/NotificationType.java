@@ -4,7 +4,7 @@ package com.joutio.notification.valueobject;
 public enum NotificationType {
     FOLLOW, CHALLENGE_RECEIVED, CHALLENGE_DECLINED, CHALLENGE_ACCEPTED, WIZZ, QUESTION_REPORTED, TOPIC_UNPUBLISHED, TOPIC_MEMBER_ADDED, ACCOUNT_SUSPENDED, CHAT_MESSAGE,
     /** Au staff. */
-    PLAYER_REPORTED, CONTENT_NOTICE_RECEIVED;
+    PLAYER_REPORTED, CONTENT_NOTICE_RECEIVED, PLAYER_REGISTERED;
 
     /** @param rematch l'invitation est une revanche */
     public NotificationCategory category(boolean rematch) {
@@ -14,13 +14,13 @@ public enum NotificationType {
             case CHALLENGE_DECLINED, CHALLENGE_ACCEPTED, WIZZ -> NotificationCategory.ROOM;
             case CHAT_MESSAGE -> NotificationCategory.MESSAGE;
             case QUESTION_REPORTED, TOPIC_UNPUBLISHED, TOPIC_MEMBER_ADDED -> NotificationCategory.QUESTION;
-            case ACCOUNT_SUSPENDED, PLAYER_REPORTED, CONTENT_NOTICE_RECEIVED -> NotificationCategory.ACCOUNT;
+            case ACCOUNT_SUSPENDED, PLAYER_REPORTED, CONTENT_NOTICE_RECEIVED, PLAYER_REGISTERED -> NotificationCategory.ACCOUNT;
         };
     }
 
     /** Écrite quelles que soient les préférences. */
     public boolean mandatory() {
-        return this == ACCOUNT_SUSPENDED || this == TOPIC_UNPUBLISHED || this == PLAYER_REPORTED || this == CONTENT_NOTICE_RECEIVED;
+        return this == ACCOUNT_SUSPENDED || this == TOPIC_UNPUBLISHED || this == PLAYER_REPORTED || this == CONTENT_NOTICE_RECEIVED || this == PLAYER_REGISTERED;
     }
 
     /** Ne garde jamais son auteur : le signalant n'est pas révélé. */

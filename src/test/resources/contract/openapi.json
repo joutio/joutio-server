@@ -11095,7 +11095,8 @@
               "ACCOUNT_SUSPENDED",
               "CHAT_MESSAGE",
               "PLAYER_REPORTED",
-              "CONTENT_NOTICE_RECEIVED"
+              "CONTENT_NOTICE_RECEIVED",
+              "PLAYER_REGISTERED"
             ]
           },
           "actor": {

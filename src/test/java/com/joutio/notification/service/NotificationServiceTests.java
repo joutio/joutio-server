@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doReturn;
 
 import com.joutio.TestcontainersConfiguration;
 import com.joutio.game.identifier.GameIdentifier;
+import com.joutio.identity.event.AccountEvent.AccountRegistered;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.identity.valueobject.Email;
@@ -100,6 +101,8 @@ class NotificationServiceTests {
         ada = player();
         bob = player();
         topic = topic(ada);
+        // Leur inscription s'annonce au staff : elle ne doit pas atteindre qui le devient dans un test.
+        awaitReactions();
     }
 
     @Test
@@ -339,6 +342,22 @@ class NotificationServiceTests {
             assertThat(it.getType()).isEqualTo(NotificationType.PLAYER_REPORTED);
             assertThat(it.getSource()).isEqualTo(report.id());
             assertThat(it.getActor()).isNull();
+        });
+        assertThat(inbox(ada)).isEmpty();
+    }
+
+    @Test
+    void aNewPlayerIsAnnouncedToTheStaffOnce() {
+        accounts.grantStaff(new AccountIdentifier(bob.id()));
+
+        PlayerIdentifier cleo = player();
+        awaitReactions();
+        publish(new AccountRegistered(new AccountIdentifier(cleo.id())));
+
+        assertThat(only(bob)).satisfies(it -> {
+            assertThat(it.getType()).isEqualTo(NotificationType.PLAYER_REGISTERED);
+            assertThat(it.getSource()).isEqualTo(cleo.id());
+            assertThat(it.getActor().getId()).isEqualTo(cleo);
         });
         assertThat(inbox(ada)).isEmpty();
     }

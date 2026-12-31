@@ -6,6 +6,7 @@ import com.joutio.chat.service.ChatService;
 import com.joutio.game.event.GameResultEvent.ResultEntered;
 import com.joutio.game.service.GameResultService;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
+import com.joutio.identity.event.AccountEvent.AccountRegistered;
 import com.joutio.identity.event.AccountEvent.AccountSuspended;
 import com.joutio.identity.service.AccountService;
 import com.joutio.moderation.event.ContentNoticeReceived;
@@ -257,6 +258,13 @@ public class NotificationService {
     @ApplicationModuleListener
     void on(ContentNoticeReceived event) {
         staff().forEach(member -> write(draft(member, NotificationType.CONTENT_NOTICE_RECEIVED, event.notice().id(), event.receivedAt()), false));
+    }
+
+    /** Une seule par joueur : l'instant est fixe. Son profil naît du même événement : son pseudonyme peut manquer ici, l'écran le lit. */
+    @ApplicationModuleListener
+    void on(AccountRegistered event) {
+        PlayerIdentifier player = new PlayerIdentifier(event.account().id());
+        staff().forEach(member -> write(by(draft(member, NotificationType.PLAYER_REGISTERED, player.id(), Instant.EPOCH), player), false));
     }
 
     /**

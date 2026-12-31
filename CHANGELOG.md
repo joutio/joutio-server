@@ -1,3 +1,9 @@
+## [0.10.0](https://github.com/joutio/joutio-server/compare/v0.9.0...v0.10.0) (2026-12-31)
+
+### Features
+
+* **collection:** earn avatar traits with badges ([7aa0ba9](https://github.com/joutio/joutio-server/commit/7aa0ba974198ab164b5323982712ff7a7c81bcd2))
+
 ## [0.9.0](https://github.com/joutio/joutio-server/compare/v0.8.0...v0.9.0) (2026-12-31)
 
 ### Features

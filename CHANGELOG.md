@@ -1,3 +1,10 @@
+## [0.7.0](https://github.com/joutio/joutio-server/compare/v0.6.0...v0.7.0) (2026-12-31)
+
+### Features
+
+* **matchmaking:** let both seated players cancel a room ([4de3365](https://github.com/joutio/joutio-server/commit/4de3365c805dbc70330617016619518c5be58ee6))
+* **notification:** open the room of an accepted challenge while it waits ([17a1261](https://github.com/joutio/joutio-server/commit/17a126139e14a8777be1a9a3d0c84836196e0188))
+
 ## [0.6.0](https://github.com/joutio/joutio-server/compare/v0.5.0...v0.6.0) (2026-12-31)
 
 ### Features

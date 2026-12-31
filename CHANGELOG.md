@@ -1,3 +1,9 @@
+## [0.6.0](https://github.com/joutio/joutio-server/compare/v0.5.0...v0.6.0) (2026-12-31)
+
+### Features
+
+* **collection:** own what players unlock and wear in its own module ([a8176c9](https://github.com/joutio/joutio-server/commit/a8176c9a7a9f903ef3f730da964dac8f91fe919e))
+
 ## [0.5.0](https://github.com/joutio/joutio-server/compare/v0.4.0...v0.5.0) (2026-12-31)
 
 ### Features

@@ -1,3 +1,9 @@
+## [0.5.0](https://github.com/joutio/joutio-server/compare/v0.4.0...v0.5.0) (2026-12-31)
+
+### Features
+
+* **progression:** record what each player owns and serve the reward locker ([8bf71a3](https://github.com/joutio/joutio-server/commit/8bf71a3e791afb0a650493a74ff500f3a51772de))
+
 ## [0.4.0](https://github.com/joutio/joutio-server/compare/v0.3.0...v0.4.0) (2026-12-30)
 
 ### Features

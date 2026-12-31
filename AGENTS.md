@@ -1,6 +1,6 @@
 # AGENTS.md — joutio-server
 
-Le serveur de Joutio : une application Spring Boot en onze modules. Paquet `com.joutio`, base `joutio`, port local 8092.
+Le serveur de Joutio : une application Spring Boot en douze modules. Paquet `com.joutio`, base `joutio`, port local 8092.
 
 Lire avant de modifier : [architecture](../../docs/serveur/architecture.md), [conventions](../../docs/serveur/conventions.md), et [temps réel](../../docs/serveur/temps-reel.md) si un joueur connecté doit voir le changement. Le contrat des clients est dans [`docs/api`](../../docs/api/README.md).
 

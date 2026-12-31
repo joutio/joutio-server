@@ -16,9 +16,9 @@ import com.joutio.presence.valueobject.PlayerQueue;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.service.LockerService;
-import com.joutio.progression.valueobject.WornTitle;
+import com.joutio.collection.aggregate.Loadout;
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.screen.view.DuelPlayerCard;
 import com.joutio.screen.view.DuelScreen;
 import com.joutio.screen.view.DuelState;
@@ -50,7 +50,7 @@ public class DuelScreenService {
     private final PlayerService players;
     private final TopicItemService topics;
     private final DuelPlayerService duelPlayers;
-    private final LockerService lockers;
+    private final LoadoutService loadouts;
     private final VisitService visits;
 
     /** L'arène, lue par HTTP à son ouverture et à la reprise ; ensuite seul son état est poussé. */
@@ -69,7 +69,7 @@ public class DuelScreenService {
 
     /** Le titre porté, dans la langue du lecteur ; son sujet manque s'il n'existe plus. */
     private @Nullable EquippedTitleItem title(PlayerIdentifier player, Language language) {
-        WornTitle worn = lockers.find(player).flatMap(Locker::title).orElse(null);
+        WornTitle worn = loadouts.find(player).flatMap(Loadout::title).orElse(null);
         return topics.of(List.of(), worn, language).equipped(worn);
     }
 

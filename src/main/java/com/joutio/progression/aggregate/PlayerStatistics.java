@@ -7,8 +7,8 @@ import com.joutio.progression.event.PlayerStatisticsEvent.ChallengePlayed;
 import com.joutio.progression.event.PlayerStatisticsEvent.FollowerGained;
 import com.joutio.progression.identifier.PlayerStatisticsIdentifier;
 import com.joutio.progression.valueobject.Badge;
+import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.BadgeMetric;
-import com.joutio.progression.valueobject.BadgeRung;
 import com.joutio.progression.valueobject.BadgeTier;
 import com.joutio.progression.valueobject.BadgeType;
 import com.joutio.progression.valueobject.DuelFact;
@@ -121,9 +121,9 @@ public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> im
     }
 
     /** Les paliers que ce duel, déjà compté, fait gagner en plus de ceux que le joueur a. */
-    public Set<BadgeRung> badgesAfter(DuelFact duel, TopicTally topics, Set<BadgeRung> held) {
-        Set<BadgeRung> granted = new HashSet<>();
-        granted.add(new BadgeRung(Badge.MASTER, BadgeTier.FER));
+    public Set<BadgeLevel> badgesAfter(DuelFact duel, TopicTally topics, Set<BadgeLevel> held) {
+        Set<BadgeLevel> granted = new HashSet<>();
+        granted.add(new BadgeLevel(Badge.MASTER, BadgeTier.FER));
         if (duel.outcome() == DuelOutcome.WIN) {
             granted.add(feat(Badge.FIRST_WIN));
         }
@@ -140,24 +140,24 @@ public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> im
     }
 
     /** Les paliers que ses compteurs font gagner en plus de ceux que le joueur a. */
-    public Set<BadgeRung> badges(TopicTally topics, Set<BadgeRung> held) {
+    public Set<BadgeLevel> badges(TopicTally topics, Set<BadgeLevel> held) {
         return newBadges(Set.of(), topics, held);
     }
 
-    private static BadgeRung feat(Badge badge) {
-        return new BadgeRung(badge, badge.tiers().getFirst());
+    private static BadgeLevel feat(Badge badge) {
+        return new BadgeLevel(badge, badge.tiers().getFirst());
     }
 
     /** Dans l'ordre du catalogue. Un badge de collection en compte un de plus : rangé en dernier, un seul passage suffit. */
-    private Set<BadgeRung> newBadges(Set<BadgeRung> granted, TopicTally topics, Set<BadgeRung> held) {
-        Set<BadgeRung> earned = new TreeSet<>();
+    private Set<BadgeLevel> newBadges(Set<BadgeLevel> granted, TopicTally topics, Set<BadgeLevel> held) {
+        Set<BadgeLevel> earned = new TreeSet<>();
         for (Badge badge : Badge.values()) {
             for (BadgeTier tier : badge.tiers()) {
-                BadgeRung rung = new BadgeRung(badge, tier);
-                boolean reached = granted.contains(rung)
-                        || badge.type() == BadgeType.LADDER && value(badge.metric(), topics, held.size() + earned.size()) >= rung.target();
-                if (reached && !held.contains(rung)) {
-                    earned.add(rung);
+                BadgeLevel level = new BadgeLevel(badge, tier);
+                boolean reached = granted.contains(level)
+                        || badge.type() == BadgeType.LADDER && value(badge.metric(), topics, held.size() + earned.size()) >= level.target();
+                if (reached && !held.contains(level)) {
+                    earned.add(level);
                 }
             }
         }

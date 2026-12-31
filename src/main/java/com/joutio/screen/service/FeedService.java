@@ -37,9 +37,9 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.presence.service.PlayerQueueService;
 import com.joutio.presence.valueobject.PlayerQueue;
 import com.joutio.progression.event.DuelGainsEvent.DuelRecorded;
-import com.joutio.progression.event.LockerEvent;
+import com.joutio.collection.event.LoadoutEvent;
 import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
-import com.joutio.progression.event.PossessionEvent;
+import com.joutio.collection.event.OwnedCosmeticEvent;
 import com.joutio.screen.view.FeedSignal.Type;
 import com.joutio.screen.view.FeedSignal;
 import com.joutio.topic.event.QuestionEvent;
@@ -108,7 +108,7 @@ class FeedService {
 
     @TransactionalEventListener({AccountPremiumGranted.class, AccountPremiumRevoked.class, AccountPremiumExpired.class})
     void onPremium(AccountEvent event) {
-        signal(player(event), Type.ACCOUNT, Type.PROFILE, Type.LOCKER);
+        signal(player(event), Type.ACCOUNT, Type.PROFILE, Type.COLLECTION);
         signalStaff();
     }
 
@@ -175,7 +175,7 @@ class FeedService {
 
     @TransactionalEventListener
     void on(DuelRecorded event) {
-        signal(event.player(), Type.GAME_REWARD, event.game().id());
+        signal(event.player(), Type.GAME_GAINS, event.game().id());
         signal(event.player(), Type.PROGRESSION);
     }
 
@@ -185,13 +185,13 @@ class FeedService {
     }
 
     @TransactionalEventListener
-    void on(PossessionEvent event) {
-        signal(event.player(), Type.LOCKER);
+    void on(OwnedCosmeticEvent event) {
+        signal(event.player(), Type.COLLECTION);
     }
 
     @TransactionalEventListener
-    void on(LockerEvent event) {
-        signal(event.player(), Type.LOCKER, Type.PROFILE);
+    void on(LoadoutEvent event) {
+        signal(event.player(), Type.COLLECTION, Type.PROFILE);
     }
 
     @TransactionalEventListener

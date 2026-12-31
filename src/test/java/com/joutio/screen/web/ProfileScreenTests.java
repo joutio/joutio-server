@@ -3,9 +3,9 @@ package com.joutio.screen.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.service.LockerService;
-import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.TitleTier;
 import java.time.Instant;
@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 class ProfileScreenTests extends PlayersScreenTestSupport {
 
-    @Autowired LockerService lockers;
+    @Autowired LoadoutService loadouts;
 
     @Test
     void aNewPlayerHasAnEmptyProfile() throws Exception {
@@ -140,7 +140,7 @@ class ProfileScreenTests extends PlayersScreenTestSupport {
         for (TitleTier tier : TitleTier.values()) {
             title(progress, tier.name(), Instant.now().minus(days--, ChronoUnit.DAYS));
         }
-        lockers.wearTitle(ada, new WornTitle(rome, TitleTier.OR));
+        loadouts.wearTitle(ada, new WornTitle(rome, TitleTier.OR));
         customTitle(rome, "FR", "OR", "Consul");
 
         JsonNode profile = screen(ada, "profile");
@@ -196,10 +196,10 @@ class ProfileScreenTests extends PlayersScreenTestSupport {
     void theStreakCoversTheLast365DaysByDefault() throws Exception {
         PlayerIdentifier ada = player();
         duels(ada, 200, 200, 0, 0, 0, 0, 3, 9);
-        reward(ada, today());
-        reward(ada, today());
-        reward(ada, today().minusDays(364));
-        reward(ada, today().minusDays(400));
+        gains(ada, today());
+        gains(ada, today());
+        gains(ada, today().minusDays(364));
+        gains(ada, today().minusDays(400));
 
         JsonNode streak = screen(ada, "profile/streak");
 

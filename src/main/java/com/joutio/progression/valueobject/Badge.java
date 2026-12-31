@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * Catalogue des **badges**. Un badge appartient à une {@link BadgeFamily}, a un {@link BadgeType} et se mesure sur une
- * {@link BadgeMetric}. Ce qu'un joueur acquiert est un {@link BadgeRung} : un badge à un palier.
+ * {@link BadgeMetric}. Ce qu'un joueur acquiert est un {@link BadgeLevel} : un badge à un palier.
  *
  * <p>Douze **échelles**, une par compteur, montent les sept {@link BadgeTier} (fer → diamant), chacun à sa cible : de quoi
  * afficher une progression (« 7 / 15 ») et laisser une raison de continuer. Quatre **exploits** ({@code FIRST_WIN},

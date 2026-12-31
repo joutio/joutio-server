@@ -37,7 +37,7 @@ import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@ApplicationModuleTest(mode = BootstrapMode.ALL_DEPENDENCIES)
+@ApplicationModuleTest(mode = BootstrapMode.ALL_DEPENDENCIES, extraIncludes = "identity")
 @Import(TestcontainersConfiguration.class)
 class LeaderboardServiceTests {
 
@@ -46,7 +46,7 @@ class LeaderboardServiceTests {
     static final Instant IN_DECEMBER = Instant.parse("2026-12-10T12:00:00Z");
 
     @Autowired LeaderboardService leaderboards;
-    @Autowired TopicMasteries progresses;
+    @Autowired TopicMasteries masteries;
     @Autowired AccountService accounts;
     @Autowired PlayerService players;
     @Autowired FollowService follows;
@@ -74,10 +74,10 @@ class LeaderboardServiceTests {
 
     void score(PlayerIdentifier player, int xp, Instant at) {
         transactions.executeWithoutResult(status -> {
-            TopicMastery progress = progresses.findByPlayerAndTopic(Association.forId(player), Association.forId(topic))
+            TopicMastery progress = masteries.findByPlayerAndTopic(Association.forId(player), Association.forId(topic))
                     .orElseGet(() -> new TopicMastery(player, topic));
             progress.gain(xp, at);
-            progresses.save(progress);
+            masteries.save(progress);
         });
     }
 

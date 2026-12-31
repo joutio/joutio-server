@@ -23,8 +23,8 @@ import com.joutio.matchmaking.service.MatchmakingService;
 import com.joutio.matchmaking.service.RoomService;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.service.LockerService;
-import com.joutio.progression.valueobject.WornTitle;
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.topic.valueobject.TitleTier;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.identifier.TopicIdentifier;
@@ -61,7 +61,7 @@ class DuelScreensTests {
     @Autowired MatchmakingService matchmakings;
     @Autowired GameService games;
     @Autowired TopicService topics;
-    @Autowired LockerService lockers;
+    @Autowired LoadoutService loadouts;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcClient jdbc;
 
@@ -197,19 +197,19 @@ class DuelScreensTests {
         GameIdentifier game = duel();
         JsonNode before = shownResult(ada, game);
         assertThat(before.path("outcome").asString()).isEqualTo("IN_PROGRESS");
-        for (String part : List.of("reward", "elo", "mastery", "streaks", "streakDay")) {
+        for (String part : List.of("gains", "elo", "mastery", "streaks", "streakDay")) {
             assertThat(before.path(part).isNull()).as(part).isTrue();
         }
         assertThat(before.path("badges")).isEmpty();
 
         games.forfeit(game, bob);
-        await().until(() -> !shownResult(ada, game).path("reward").isNull());
+        await().until(() -> !shownResult(ada, game).path("gains").isNull());
 
         JsonNode counted = shownResult(ada, game);
         assertThat(counted.path("outcome").asString()).isEqualTo("WIN");
         assertThat(counted.path("forfeiterId").asString()).isEqualTo(bob.id().toString());
-        assertThat(counted.path("reward").path("xp").asInt()).isEqualTo(50);
-        assertThat(counted.path("reward").path("victoryBonus").asInt()).isEqualTo(50);
+        assertThat(counted.path("gains").path("xp").asInt()).isEqualTo(50);
+        assertThat(counted.path("gains").path("victoryBonus").asInt()).isEqualTo(50);
         JsonNode elo = counted.path("elo");
         assertThat(elo.path("rating").asInt()).isEqualTo(210);
         assertThat(elo.path("ratingChange").asInt()).isEqualTo(10);
@@ -261,7 +261,7 @@ class DuelScreensTests {
         await().until(() -> jdbc.sql("select count(*) from event_publication where completion_date is null").query(Integer.class).single() == 0);
         JsonNode screen = shownResult(ada, game);
         assertThat(screen.path("opponent").path("player").path("pseudonym").asString()).isEqualTo("JoutioBot");
-        for (String part : List.of("reward", "elo", "mastery", "streaks", "streakDay")) {
+        for (String part : List.of("gains", "elo", "mastery", "streaks", "streakDay")) {
             assertThat(screen.path(part).isNull()).as(part).isTrue();
         }
         assertThat(screen.path("badges")).isEmpty();
@@ -284,7 +284,7 @@ class DuelScreensTests {
         jdbc.sql("insert into topic_mastery (id, player, topic, xp, games, version) values (?, ?, ?, 10, 1, 0)")
                 .params(progress, bob.id(), topic.id()).update();
         jdbc.sql("insert into topic_mastery_titles (topic_mastery_id, tier, unlocked_at) values (?, 'FER', now())").param(progress).update();
-        lockers.wearTitle(bob, new WornTitle(topic, TitleTier.FER));
+        loadouts.wearTitle(bob, new WornTitle(topic, TitleTier.FER));
         GameIdentifier game = duel();
 
         JsonNode screen = shown(ada, "games", game.id());
@@ -322,7 +322,7 @@ class DuelScreensTests {
         deleteTopic();
         JsonNode played = shown(ada, "games", game.id()).path("topic");
         games.forfeit(game, bob);
-        await().until(() -> !shownResult(ada, game).path("reward").isNull());
+        await().until(() -> !shownResult(ada, game).path("gains").isNull());
 
         JsonNode result = shownResult(ada, game);
         assertThat(result.path("topic")).isEqualTo(played);

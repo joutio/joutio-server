@@ -1,12 +1,12 @@
 package com.joutio.screen.service;
 
+import com.joutio.collection.aggregate.Loadout;
+import com.joutio.collection.service.LoadoutService;
 import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.service.LockerService;
 import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.screen.view.DuelPlayerCard;
 import com.joutio.screen.view.PlayerAvatar;
@@ -29,7 +29,7 @@ public class DuelPlayerService {
     private final PlayerService players;
     private final AccountService accounts;
     private final PlayerRatingService ratings;
-    private final LockerService lockers;
+    private final LoadoutService loadouts;
 
     public Map<PlayerIdentifier, DuelPlayerCard> cards(Collection<PlayerIdentifier> seated) {
         return seated.stream()
@@ -41,7 +41,7 @@ public class DuelPlayerService {
     private DuelPlayerCard card(Player player) {
         AccountIdentifier account = new AccountIdentifier(player.getId().id());
         boolean bot = account.equals(AccountIdentifier.SYSTEM);
-        PlayerAvatar avatar = lockers.find(player.getId()).flatMap(Locker::avatar).map(PlayerAvatar::of).orElse(null);
+        PlayerAvatar avatar = loadouts.find(player.getId()).flatMap(Loadout::avatar).map(PlayerAvatar::of).orElse(null);
         PlayerCard card = new PlayerCard(player.getId(), player.getPseudonym().pseudonym(), avatar, accounts.premium(account),
                 accounts.suspension(account).isPresent());
         return new DuelPlayerCard(card,

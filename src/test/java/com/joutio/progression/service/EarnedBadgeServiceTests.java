@@ -9,7 +9,7 @@ import com.joutio.player.identifier.FollowIdentifier;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
 import com.joutio.progression.valueobject.Badge;
-import com.joutio.progression.valueobject.BadgeRung;
+import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.BadgeStanding;
 import com.joutio.progression.valueobject.BadgeTier;
 import java.util.Map;
@@ -64,7 +64,7 @@ class EarnedBadgeServiceTests {
         follow(new PlayerIdentifier(UUID.randomUUID()));
         assertThat(social().current()).isEqualTo(4);
         assertThat(social().earned()).containsOnlyKeys(BadgeTier.FER);
-        assertThat(events.ofType(BadgeEarned.class).matching(it -> it.player().equals(ada) && it.rung().equals(new BadgeRung(Badge.SOCIAL, BadgeTier.FER)))).hasSize(1);
+        assertThat(events.ofType(BadgeEarned.class).matching(it -> it.player().equals(ada) && it.level().equals(new BadgeLevel(Badge.SOCIAL, BadgeTier.FER)))).hasSize(1);
     }
 
     /** Un joueur dont l'Elo, les compteurs et les badges tenaient dans une seule table. */

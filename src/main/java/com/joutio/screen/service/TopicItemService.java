@@ -1,7 +1,7 @@
 package com.joutio.screen.service;
 
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.progression.valueobject.UnlockedTitle;
-import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.EquippedTitleItem;
 import com.joutio.screen.view.TitleItem;
 import com.joutio.screen.view.TopicItem;

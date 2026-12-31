@@ -6,8 +6,8 @@ import static org.awaitility.Awaitility.await;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.valueobject.Bio;
-import com.joutio.progression.service.LockerService;
-import com.joutio.progression.valueobject.WornTitle;
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.valueobject.TitleTier;
 import com.joutio.topic.identifier.TopicIdentifier;
@@ -23,7 +23,7 @@ import tools.jackson.databind.JsonNode;
 class PlayerScreenTests extends PlayersScreenTestSupport {
 
     @Autowired BlockService blocks;
-    @Autowired LockerService lockers;
+    @Autowired LoadoutService loadouts;
 
     @Test
     void theSheetShowsTheRelationThePresenceAndTheirLastDuels() throws Exception {
@@ -86,7 +86,7 @@ class PlayerScreenTests extends PlayersScreenTestSupport {
         title(topicGames(bob, rome, 1, 10), "FER", Instant.now());
         customTitle(rome, "FR", "FER", "Plébéien");
         customTitle(rome, "EN", "FER", "Plebeian");
-        lockers.wearTitle(bob, new WornTitle(rome, TitleTier.FER));
+        loadouts.wearTitle(bob, new WornTitle(rome, TitleTier.FER));
 
         assertThat(screen(ada, "players/{id}", bob.id()).path("equippedTitle").path("title").asString()).isEqualTo("Plébéien");
         players.updateLanguage(ada, Language.EN);

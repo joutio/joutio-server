@@ -8,7 +8,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
 import com.joutio.progression.valueobject.BadgeTier;
-import com.joutio.progression.valueobject.BadgeRung;
+import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.Badge;
 import com.joutio.progression.identifier.EarnedBadgeIdentifier;
 import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
@@ -44,9 +44,9 @@ import com.joutio.notification.service.NotificationPreferencesService;
 import com.joutio.notification.valueobject.NotificationCategory;
 import com.joutio.matchmaking.service.RoomService;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.service.LockerService;
-import com.joutio.progression.valueobject.Avatar;
-import com.joutio.progression.valueobject.AvatarStyle;
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.Avatar;
+import com.joutio.collection.valueobject.AvatarStyle;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.FollowService;
@@ -123,7 +123,7 @@ class RealTimeTests {
     @Autowired RefreshTokenService refreshTokens;
     @Autowired PlayerService players;
     @Autowired NotificationPreferencesService notificationSettings;
-    @Autowired LockerService lockers;
+    @Autowired LoadoutService loadouts;
     @Autowired FollowService follows;
     @Autowired BlockService blocks;
     @Autowired GameService games;
@@ -220,7 +220,7 @@ class RealTimeTests {
         follows.follow(ada, bob);
         assertThat(feed.poll(3, TimeUnit.SECONDS)).containsEntry("type", "FOLLOWS").containsEntry("ids", List.of(bob.id().toString()));
         accounts.grantPremium(account, PremiumSource.MANUAL, null, AccountIdentifier.SYSTEM);
-        assertSignals(feed, "ACCOUNT", "PROFILE", "LOCKER");
+        assertSignals(feed, "ACCOUNT", "PROFILE", "COLLECTION");
         accounts.suspend(account, SuspensionReason.SPAM, null, null, AccountIdentifier.SYSTEM);
         assertSignals(feed, "ACCOUNT", "PROFILE", "NOTIFICATIONS");
         device.disconnect();
@@ -263,10 +263,10 @@ class RealTimeTests {
     void anAvatarChangeSignalsThePlayer() throws Exception {
         StompSession device = connect(ada);
         var feed = listen(device, ada, "feed");
-        lockers.wearAvatar(ada, new Avatar(AvatarStyle.BASE, Map.of()));
-        assertSignals(feed, "LOCKER", "PROFILE");
-        lockers.takeOffAvatar(ada);
-        assertSignals(feed, "LOCKER", "PROFILE");
+        loadouts.wearAvatar(ada, new Avatar(AvatarStyle.BASE, Map.of()));
+        assertSignals(feed, "COLLECTION", "PROFILE");
+        loadouts.takeOffAvatar(ada);
+        assertSignals(feed, "COLLECTION", "PROFILE");
         device.disconnect();
     }
 
@@ -451,7 +451,7 @@ class RealTimeTests {
     }
 
     void assertGameReward(BlockingQueue<Map<String, Object>> feed, GameIdentifier game) {
-        await().atMost(Duration.ofSeconds(5)).until(() -> feed.stream().anyMatch(it -> it.get("type").equals("GAME_REWARD") && it.get("ids").equals(List.of(game.id().toString()))));
+        await().atMost(Duration.ofSeconds(5)).until(() -> feed.stream().anyMatch(it -> it.get("type").equals("GAME_GAINS") && it.get("ids").equals(List.of(game.id().toString()))));
     }
 
     @Test
@@ -714,13 +714,13 @@ class RealTimeTests {
     }
 
     @Test
-    void anAcquiredArticleSignalsThePlayer() throws Exception {
+    void anAcquiredCosmeticSignalsThePlayer() throws Exception {
         StompSession device = connect(ada);
         var feed = listen(device, ada, "feed");
-        BadgeRung rung = new BadgeRung(Badge.ASSIDUITY, BadgeTier.BRONZE);
-        transactions.executeWithoutResult(status -> events.publishEvent(new BadgeEarned(new EarnedBadgeIdentifier(UUID.randomUUID()), ada, rung)));
+        BadgeLevel level = new BadgeLevel(Badge.ASSIDUITY, BadgeTier.BRONZE);
+        transactions.executeWithoutResult(status -> events.publishEvent(new BadgeEarned(new EarnedBadgeIdentifier(UUID.randomUUID()), ada, level, Instant.now())));
         List<Object> types = List.of(feed.poll(3, TimeUnit.SECONDS).get("type"), feed.poll(3, TimeUnit.SECONDS).get("type"));
-        assertThat(types).containsExactlyInAnyOrder("PROGRESSION", "LOCKER");
+        assertThat(types).containsExactlyInAnyOrder("PROGRESSION", "COLLECTION");
         device.disconnect();
     }
 }

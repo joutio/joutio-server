@@ -10,7 +10,7 @@ import com.joutio.progression.aggregate.DuelGains;
 import com.joutio.progression.configuration.ProgressionProperties;
 import com.joutio.progression.repository.AllDuelGains;
 import com.joutio.progression.valueobject.ActivityWindow;
-import com.joutio.progression.valueobject.BadgeRung;
+import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.DuelFact;
 import com.joutio.progression.valueobject.DuelOutcome;
 import com.joutio.progression.valueobject.PlayedDay;
@@ -105,7 +105,7 @@ public class DuelGainsService {
         int after = rated ? ratings.played(player, opponentRating, duel.outcome()).getRating() : rating;
         boolean opensDay = statistics.of(player).opensDay(duel.day());
         int dayStreak = statistics.played(player, duel).getDayStreak();
-        Set<BadgeRung> earned = badges.earn(player, duel);
+        Set<BadgeLevel> earned = badges.earn(player, duel);
         gains.save(new DuelGains(player, duel, after, after - rating, rated, opensDay ? dayStreak : null, earned, tiers));
     }
 

@@ -3,9 +3,9 @@ package com.joutio.screen.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.progression.service.LockerService;
-import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.valueobject.TitleTier;
 import java.time.Instant;
@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 
 class TitlesScreenTests extends PlayersScreenTestSupport {
 
-    @Autowired LockerService lockers;
+    @Autowired LoadoutService loadouts;
 
     private static java.util.List<String> titles(JsonNode screen) {
         return screen.path("titles").path("content").valueStream()
@@ -34,7 +34,7 @@ class TitlesScreenTests extends PlayersScreenTestSupport {
         title(romeProgress, "FER", now.minus(3, ChronoUnit.DAYS));
         title(jazzProgress, "FER", now.minus(2, ChronoUnit.DAYS));
         title(romeProgress, "BRONZE", now.minus(1, ChronoUnit.DAYS));
-        lockers.wearTitle(ada, new WornTitle(rome, TitleTier.BRONZE));
+        loadouts.wearTitle(ada, new WornTitle(rome, TitleTier.BRONZE));
         customTitle(rome, "FR", "BRONZE", "Légionnaire");
 
         JsonNode screen = screen(ada, "titles");

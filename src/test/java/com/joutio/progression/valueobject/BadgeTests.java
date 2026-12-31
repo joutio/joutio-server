@@ -36,7 +36,7 @@ class BadgeTests {
         assertThat(Arrays.stream(Badge.values()).filter(it -> it.type() == BadgeType.FEAT))
                 .containsExactly(Badge.FIRST_WIN, Badge.LIGHTNING, Badge.PERFECT, Badge.STREAK_MASTER)
                 .allMatch(it -> it.family() == BadgeFamily.EXPLOIT && it.metric() == BadgeMetric.ONE_SHOT && it.tiers().size() == 1);
-        assertThatIllegalArgumentException().isThrownBy(() -> new BadgeRung(Badge.FIRST_WIN, BadgeTier.OR));
+        assertThatIllegalArgumentException().isThrownBy(() -> new BadgeLevel(Badge.FIRST_WIN, BadgeTier.OR));
     }
 
     @Test
@@ -48,8 +48,8 @@ class BadgeTests {
 
     @Test
     void everyCollectionTierIsReachable() {
-        int rungs = Arrays.stream(Badge.values()).mapToInt(it -> it.tiers().size()).sum();
-        assertThat(rungs).isEqualTo(88);
-        assertThat(targets(Badge.COLLECTOR)).allMatch(it -> it < rungs);
+        int levels = Arrays.stream(Badge.values()).mapToInt(it -> it.tiers().size()).sum();
+        assertThat(levels).isEqualTo(88);
+        assertThat(targets(Badge.COLLECTOR)).allMatch(it -> it < levels);
     }
 }

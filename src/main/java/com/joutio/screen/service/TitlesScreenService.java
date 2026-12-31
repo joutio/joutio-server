@@ -1,13 +1,13 @@
 package com.joutio.screen.service;
 
+import com.joutio.collection.aggregate.Loadout;
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.Locker;
-import com.joutio.progression.service.LockerService;
 import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.progression.valueobject.UnlockedTitle;
-import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.*;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.shared.valueobject.SearchResponse;
@@ -30,13 +30,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class TitlesScreenService {
 
     private final PlayerService players;
-    private final LockerService lockers;
+    private final LoadoutService loadouts;
     private final TopicMasteryService masteries;
     private final TopicItemService topics;
 
     public TitlesScreen of(PlayerIdentifier me, String text, @Nullable TitleTier tier, TitleSort sort, int page, int size) {
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
-        WornTitle worn = lockers.find(me).flatMap(Locker::title).orElse(null);
+        WornTitle worn = loadouts.find(me).flatMap(Loadout::title).orElse(null);
         Sort.Direction direction = sort == TitleSort.RECENT ? Sort.Direction.DESC : Sort.Direction.ASC;
         List<String> words = SearchText.words(text).toList();
         Page<UnlockedTitle> unlocked;

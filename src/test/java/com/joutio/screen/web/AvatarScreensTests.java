@@ -18,6 +18,7 @@ import com.joutio.topic.identifier.TopicIdentifier;
 import java.io.UnsupportedEncodingException;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Le casier par HTTP : porter et ôter, l'écran Avatar, et ce que les écrans d'un duel en montrent. */
+/** L'équipement par HTTP : porter et ôter, l'écran Avatar, et ce que les écrans d'un duel en montrent. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -69,12 +70,12 @@ class AvatarScreensTests {
     }
 
     MvcTestResult put(PlayerIdentifier me, String what, String body) {
-        return mvc.put().uri("/api/me/locker/" + what).contentType(MediaType.APPLICATION_JSON).content(body)
+        return mvc.put().uri("/api/me/loadout/" + what).contentType(MediaType.APPLICATION_JSON).content(body)
                 .with(jwt().jwt(it -> it.subject(me.id().toString()))).exchange();
     }
 
     MvcTestResult delete(PlayerIdentifier me, String what) {
-        return mvc.delete().uri("/api/me/locker/" + what).with(jwt().jwt(it -> it.subject(me.id().toString()))).exchange();
+        return mvc.delete().uri("/api/me/loadout/" + what).with(jwt().jwt(it -> it.subject(me.id().toString()))).exchange();
     }
 
     JsonNode shown(PlayerIdentifier me, String screen) throws UnsupportedEncodingException {
@@ -87,14 +88,16 @@ class AvatarScreensTests {
         assertThat(result).hasStatus(status).bodyJson().extractingPath("$.type").isEqualTo("urn:joutio:" + code);
     }
 
-    /** Sept jours d'affilée jusqu'à aujourd'hui : le badge d'assiduité bronze et son article. */
+    /** Sept jours d'affilée jusqu'à aujourd'hui : le badge d'assiduité bronze et son cosmetic. */
     void assiduous(PlayerIdentifier player) {
         jdbc.sql("insert into player_statistics (id, player, wins, draws, losses, win_streak, best_win_streak, best_score, perfect_duels, fast_answers, illustrated_answers, day_streak, best_day_streak, last_active_day, version) values (?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9, ?, 0)")
                 .params(UUID.randomUUID(), player.id(), LocalDate.now(ZoneId.of("Europe/Paris"))).update();
         jdbc.sql("insert into earned_badge (id, player, badge, tier, earned_at) values (?, ?, 'ASSIDUITY', 'BRONZE', now())").params(UUID.randomUUID(), player.id()).update();
-        UUID possession = UUID.randomUUID();
-        jdbc.sql("insert into possession (id, player, article, version) values (?, ?, 'MICAH_AVATAR', 0)").params(possession, player.id()).update();
-        jdbc.sql("insert into possession_origins (possession_id, origin, acquired_at) values (?, 'BADGE', now())").param(possession).update();
+        jdbc.sql("insert into owned_cosmetic (id, player, cosmetic, acquired_at, version) values (?, ?, 'MICAH_AVATAR', now(), 0)").params(UUID.randomUUID(), player.id()).update();
+    }
+
+    static List<String> unlocks(JsonNode cosmetic) {
+        return cosmetic.path("unlocks").valueStream().map(it -> it.path("type").asString()).toList();
     }
 
     void reached(PlayerIdentifier player, String tier) {
@@ -104,29 +107,34 @@ class AvatarScreensTests {
     }
 
     @Test
-    void anEmptyLockerShowsEveryStyleAndTheArticlesToUnlock() throws Exception {
+    void anEmptyLoadoutShowsEveryStyleAndTheCosmeticsToUnlock() throws Exception {
         JsonNode screen = shown(ada, "avatar");
-        JsonNode locker = screen.path("locker");
-        assertThat(locker.path("playerId").asString()).isEqualTo(ada.id().toString());
-        assertThat(locker.path("avatar").isNull()).isTrue();
-        assertThat(locker.path("title").isNull()).isTrue();
-        assertThat(locker.path("premium").asBoolean()).isFalse();
-        assertThat(locker.path("version").asLong()).isEqualTo(-1);
-        assertThat(locker.path("styles")).extracting(it -> it.path("style").asString() + " " + it.path("state").asString())
+        JsonNode loadout = screen.path("loadout");
+        assertThat(loadout.path("playerId").asString()).isEqualTo(ada.id().toString());
+        assertThat(loadout.path("avatar").isNull()).isTrue();
+        assertThat(loadout.path("title").isNull()).isTrue();
+        assertThat(loadout.path("premium").asBoolean()).isFalse();
+        assertThat(loadout.path("version").asLong()).isEqualTo(-1);
+        assertThat(loadout.path("styles")).extracting(it -> it.path("style").asString() + " " + it.path("state").asString())
                 .containsExactly("BASE AVAILABLE", "MICAH REWARD_LOCKED", "LORELEI PREMIUM_LOCKED", "NOTIONISTS PREMIUM_LOCKED");
-        JsonNode article = screen.path("articles").path(0);
-        assertThat(article.path("code").asString()).isEqualTo("MICAH_AVATAR");
-        assertThat(article.path("type").asString()).isEqualTo("AVATAR_STYLE");
-        assertThat(article.path("avatarStyle").asString()).isEqualTo("MICAH");
-        assertThat(article.path("acquisitions")).isEmpty();
-        assertThat(article.path("condition").path("code").asString()).isEqualTo("ASSIDUITY");
-        assertThat(article.path("condition").path("type").asString()).isEqualTo("LADDER");
-        assertThat(article.path("condition").path("family").asString()).isEqualTo("ASSIDUITY");
-        assertThat(article.path("condition").path("metric").asString()).isEqualTo("DAILY_STREAK");
-        assertThat(article.path("condition").path("tier").asString()).isEqualTo("BRONZE");
-        assertThat(article.path("condition").path("target").asInt()).isEqualTo(7);
-        assertThat(article.path("condition").path("progress").asInt()).isZero();
-        assertThat(article.path("usable").asBoolean()).isFalse();
+        assertThat(screen.path("cosmetics")).extracting(it -> it.path("code").asString()).containsExactly("BASE_AVATAR", "MICAH_AVATAR", "LORELEI_AVATAR", "NOTIONISTS_AVATAR");
+        assertThat(screen.path("cosmetics")).extracting(AvatarScreensTests::unlocks)
+                .containsExactly(List.of("FREE"), List.of("BADGE", "PREMIUM"), List.of("PREMIUM"), List.of("PREMIUM"));
+        assertThat(screen.path("cosmetics").path(0).path("usable").asBoolean()).isTrue();
+        assertThat(screen.path("cosmetics").path(1).path("unlocks").path(1).path("condition").isNull()).isTrue();
+        JsonNode cosmetic = screen.path("cosmetics").path(1);
+        assertThat(cosmetic.path("code").asString()).isEqualTo("MICAH_AVATAR");
+        assertThat(cosmetic.path("type").asString()).isEqualTo("AVATAR_STYLE");
+        assertThat(cosmetic.path("avatarStyle").asString()).isEqualTo("MICAH");
+        assertThat(cosmetic.path("acquiredAt").isNull()).isTrue();
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("code").asString()).isEqualTo("ASSIDUITY");
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("type").asString()).isEqualTo("LADDER");
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("family").asString()).isEqualTo("ASSIDUITY");
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("metric").asString()).isEqualTo("DAILY_STREAK");
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("tier").asString()).isEqualTo("BRONZE");
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("target").asInt()).isEqualTo(7);
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("progress").asInt()).isZero();
+        assertThat(cosmetic.path("usable").asBoolean()).isFalse();
     }
 
     @Test
@@ -135,38 +143,45 @@ class AvatarScreensTests {
         assertThat(put(ada, "avatar", "{\"style\":\"MICAH\",\"traits\":{\"hair\":\"pixie\"}}")).hasStatus(HttpStatus.NO_CONTENT);
 
         JsonNode screen = shown(ada, "avatar");
-        assertThat(screen.path("locker").path("avatar").path("style").asString()).isEqualTo("MICAH");
-        assertThat(screen.path("locker").path("avatar").path("traits").path("hair").asString()).isEqualTo("pixie");
-        JsonNode article = shown(ada, "profile/collection").path("articles").path(0);
-        assertThat(article).isEqualTo(screen.path("articles").path(0));
-        assertThat(article.path("condition").path("progress").asInt()).isEqualTo(7);
-        assertThat(article.path("acquisitions").path(0).path("origin").asString()).isEqualTo("BADGE");
-        assertThat(article.path("acquisitions").path(0).path("acquiredAt").isNull()).isFalse();
-        assertThat(article.path("usable").asBoolean()).isTrue();
+        assertThat(screen.path("loadout").path("avatar").path("style").asString()).isEqualTo("MICAH");
+        assertThat(screen.path("loadout").path("avatar").path("traits").path("hair").asString()).isEqualTo("pixie");
+        JsonNode cosmetic = shown(ada, "profile/collection").path("cosmetics").path(0);
+        assertThat(cosmetic).isEqualTo(screen.path("cosmetics").path(1));
+        assertThat(cosmetic.path("unlocks").path(0).path("condition").path("progress").asInt()).isEqualTo(7);
+        assertThat(cosmetic.path("acquiredAt").isNull()).isFalse();
+        assertThat(cosmetic.path("usable").asBoolean()).isTrue();
     }
 
     @Test
-    void premiumLendsAnArticleWithoutGivingIt() throws Exception {
+    void premiumLendsItsCosmeticsWithoutGivingThem() throws Exception {
         accounts.grantPremium(new AccountIdentifier(ada.id()), PremiumSource.MANUAL, null, AccountIdentifier.SYSTEM);
-        JsonNode article = shown(ada, "profile/collection").path("articles").path(0);
-        assertThat(article.path("usable").asBoolean()).isTrue();
-        assertThat(article.path("acquisitions")).isEmpty();
+        assertThat(shown(ada, "profile/collection").path("cosmetics")).allSatisfy(cosmetic -> {
+            assertThat(cosmetic.path("usable").asBoolean()).isEqualTo(unlocks(cosmetic).contains("PREMIUM"));
+            assertThat(cosmetic.path("acquiredAt").isNull()).isTrue();
+        });
+    }
+
+    @Test
+    void whatIsFreeStaysOutOfTheCollection() throws Exception {
+        assertThat(shown(ada, "profile/collection").path("cosmetics")).extracting(it -> it.path("code").asString()).containsExactly(
+                "MICAH_AVATAR", "LORELEI_AVATAR", "NOTIONISTS_AVATAR",
+                "READY_EMOTE", "COOL_EMOTE", "HEART_EMOTE", "WINK_EMOTE", "STAR_EMOTE", "ROCKET_EMOTE", "SKULL_EMOTE", "CROWN_EMOTE");
     }
 
     @Test
     void wearingAndTakingOffAnswerNoContent() throws Exception {
         assertThat(put(ada, "avatar", "{\"style\":\"BASE\"}")).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(shown(ada, "avatar").path("locker").path("avatar").path("traits")).isEmpty();
+        assertThat(shown(ada, "avatar").path("loadout").path("avatar").path("traits")).isEmpty();
         reached(ada, "BRONZE");
         assertThat(put(ada, "title", "{\"topicId\":\"" + topic.id() + "\",\"tier\":\"BRONZE\"}")).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(shown(ada, "avatar").path("locker").path("title").path("tier").asString()).isEqualTo("BRONZE");
+        assertThat(shown(ada, "avatar").path("loadout").path("title").path("tier").asString()).isEqualTo("BRONZE");
 
         assertThat(delete(ada, "avatar")).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(delete(ada, "title")).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(delete(ada, "title")).hasStatus(HttpStatus.NO_CONTENT);
-        JsonNode locker = shown(ada, "avatar").path("locker");
-        assertThat(locker.path("avatar").isNull()).isTrue();
-        assertThat(locker.path("title").isNull()).isTrue();
+        JsonNode loadout = shown(ada, "avatar").path("loadout");
+        assertThat(loadout.path("avatar").isNull()).isTrue();
+        assertThat(loadout.path("title").isNull()).isTrue();
     }
 
     @Test

@@ -84,7 +84,7 @@ abstract class PlayersScreenTestSupport extends ScreenTestSupport {
                 .params(progress, tier, at.atOffset(ZoneOffset.UTC)).update();
     }
 
-    void reward(PlayerIdentifier player, LocalDate day) {
+    void gains(PlayerIdentifier player, LocalDate day) {
         jdbc.sql("insert into duel_gains (id, player, game, opponent, day, xp, victory_bonus, rating, rating_change, rated) values (?, ?, ?, ?, ?, 0, 0, 200, 0, false)")
                 .params(UUID.randomUUID(), player.id(), UUID.randomUUID(), UUID.randomUUID(), day).update();
     }

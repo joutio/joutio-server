@@ -1,5 +1,8 @@
 package com.joutio.screen.service;
 
+import com.joutio.collection.aggregate.Loadout;
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.GameHistoryFilter;
@@ -8,18 +11,15 @@ import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.problem.PlayerProblem.ProfileNotFound;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.Locker;
 import com.joutio.progression.aggregate.PlayerRating;
 import com.joutio.progression.aggregate.PlayerStatistics;
 import com.joutio.progression.aggregate.TopicMastery;
 import com.joutio.progression.service.EarnedBadgeService;
-import com.joutio.progression.service.LockerService;
 import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.progression.service.PlayerStatisticsService;
 import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.progression.valueobject.BadgeStanding;
 import com.joutio.progression.valueobject.UnlockedTitle;
-import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.*;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.shared.valueobject.SearchResponse;
@@ -56,7 +56,7 @@ public class ProfileScreenService {
     private final PlayerStatisticsService statistics;
     private final EarnedBadgeService earnedBadges;
     private final TopicMasteryService masteries;
-    private final LockerService lockers;
+    private final LoadoutService loadouts;
     private final GameService games;
     private final TopicItemService topics;
     private final MatchService matches;
@@ -66,7 +66,7 @@ public class ProfileScreenService {
         Language language = player.map(Player::getLanguage).orElse(Language.FR);
         PlayerRating rating = ratings.of(me);
         PlayerStatistics duels = statistics.of(me);
-        WornTitle worn = lockers.find(me).flatMap(Locker::title).orElse(null);
+        WornTitle worn = loadouts.find(me).flatMap(Loadout::title).orElse(null);
         List<TopicMastery> mostPlayed = masteries.played(me, PageRequest.of(0, DONUT, MOST_PLAYED)).getContent();
         List<UnlockedTitle> titles = masteries.titles(me, null, Sort.Direction.DESC, 0, RECENT_TITLES).getContent();
         TopicItemService.NamedTopics named = topics.named(Stream.of(
@@ -101,7 +101,7 @@ public class ProfileScreenService {
                 player.getBio() == null ? null : player.getBio().bio(),
                 player.getCountry() == null ? null : player.getCountry().country(),
                 player.getBanner() == null ? null : player.getBanner().bannerUrl(),
-                lockers.find(me).flatMap(Locker::avatar).map(PlayerAvatar::of).orElse(null));
+                loadouts.find(me).flatMap(Loadout::avatar).map(PlayerAvatar::of).orElse(null));
     }
 
     public SearchResponse<PlayedTopicItem> playedTopics(PlayerIdentifier me, int page, int size) {

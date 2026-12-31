@@ -21,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * La fin d'un duel vue par l'un de ses joueurs. Un entraînement contre le bot ne rapporte rien ; un duel entre humains
- * n'a ni récompense, ni Elo, ni maîtrise, ni séries tant que la progression ne l'a pas compté, et le signal
- * {@code GAME_REWARD} fait alors relire l'écran.
+ * n'a ni gains, ni Elo, ni maîtrise, ni séries tant que la progression ne l'a pas compté, et le signal
+ * {@code GAME_GAINS} fait alors relire l'écran.
  *
  * @param opponent  l'adversaire, {@code null} si son compte est supprimé
  * @param opponentPresent l'adversaire regarde encore ce résultat
@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable PlayerIdentifier forfeiterId,
                            @Nullable CancelReason cancelReason, TopicItem topic, DuelPlayerCard me,
                            @Nullable DuelPlayerCard opponent, boolean opponentPresent, @Nullable BotDifficulty botDifficulty, int myScore,
-                           int opponentScore, Tally tally, @Nullable Reward reward, @Nullable Elo elo,
+                           int opponentScore, Tally tally, @Nullable Gains gains, @Nullable Elo elo,
                            @Nullable Mastery mastery, List<BadgeItem> badges, @Nullable Streaks streaks,
                            @Nullable Integer streakDay, List<ReviewRound> rounds) {
 
@@ -41,7 +41,7 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
                         int totalRounds) {}
 
     /** L'XP du duel ; {@code victoryBonus} en est la part due à la victoire. */
-    public record Reward(int xp, int victoryBonus) {}
+    public record Gains(int xp, int victoryBonus) {}
 
     /** L'Elo des deux joueurs après le duel. */
     public record Elo(int rating, int ratingChange, boolean rated, int peakRating, int ratedGames,
@@ -70,14 +70,14 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
         PlayedTopic topic = game.playedTopic();
         PlayerIdentifier opponent = game.players().get(me.other().ordinal());
         List<Round> closed = game.getRounds().stream().filter(it -> it.getStatus() == RoundStatus.CLOSED).toList();
-        Reward reward = null;
+        Gains gains = null;
         Elo elo = null;
         Mastery mastery = null;
         List<BadgeItem> badges = List.of();
         Streaks streaks = null;
         Integer streakDay = null;
         if (counted != null) {
-            reward = new Reward(counted.gains().getXp(), counted.gains().getVictoryBonus());
+            gains = new Gains(counted.gains().getXp(), counted.gains().getVictoryBonus());
             elo = eloOf(counted, me.other() == Seat.FIRST ? game.getFirstRating() : game.getSecondRating());
             mastery = masteryOf(counted, topic, language);
             badges = counted.gains().getBadges().stream().sorted().map(BadgeItem::of).toList();
@@ -88,7 +88,7 @@ public record ResultScreen(GameIdentifier gameId, GameOutcome outcome, @Nullable
                 game.getForfeiter() == null ? null : game.getForfeiter().getId(), game.getCancelReason(),
                 TopicItem.of(topic, language), cards.get(reader), cards.get(opponent),
                 opponentPresent, game.getBot(), game.score(me),
-                game.score(me.other()), tallyOf(closed, me), reward, elo, mastery, badges, streaks, streakDay,
+                game.score(me.other()), tallyOf(closed, me), gains, elo, mastery, badges, streaks, streakDay,
                 closed.stream().map(it -> ReviewRound.of(it, me, language)).toList());
     }
 

@@ -4,7 +4,7 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
 import com.joutio.progression.identifier.EarnedBadgeIdentifier;
-import com.joutio.progression.valueobject.BadgeRung;
+import com.joutio.progression.valueobject.BadgeLevel;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
@@ -18,14 +18,14 @@ public class EarnedBadge extends AbstractAggregateRoot<EarnedBadge> implements A
 
     private final EarnedBadgeIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
-    private final BadgeRung rung;
+    private final BadgeLevel level;
     private final Instant earnedAt;
 
-    public EarnedBadge(PlayerIdentifier player, BadgeRung rung, Instant now) {
+    public EarnedBadge(PlayerIdentifier player, BadgeLevel level, Instant now) {
         this.id = new EarnedBadgeIdentifier(UUID.randomUUID());
         this.player = Association.forId(player);
-        this.rung = rung;
+        this.level = level;
         this.earnedAt = now;
-        registerEvent(new BadgeEarned(id, player, rung));
+        registerEvent(new BadgeEarned(id, player, level, now));
     }
 }

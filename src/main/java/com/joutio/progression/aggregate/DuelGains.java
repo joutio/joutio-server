@@ -6,7 +6,7 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.progression.event.DuelGainsEvent.DuelRecorded;
 import com.joutio.progression.identifier.DuelGainsIdentifier;
-import com.joutio.progression.valueobject.BadgeRung;
+import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.DuelFact;
 import com.joutio.topic.valueobject.TitleTier;
 import jakarta.persistence.Column;
@@ -37,11 +37,11 @@ public class DuelGains extends AbstractAggregateRoot<DuelGains> implements Aggre
     private final int ratingChange;
     private final boolean rated;
     private final @Nullable Integer streakDay;
-    private final @ElementCollection Set<BadgeRung> badges;
+    private final @ElementCollection Set<BadgeLevel> badges;
     private final @ElementCollection @Enumerated(EnumType.STRING) @Column(name = "tier") Set<TitleTier> tiers;
 
     public DuelGains(PlayerIdentifier player, DuelFact duel, int rating, int ratingChange, boolean rated, @Nullable Integer streakDay,
-                      Set<BadgeRung> badges, Set<TitleTier> tiers) {
+                      Set<BadgeLevel> badges, Set<TitleTier> tiers) {
         this.id = new DuelGainsIdentifier(UUID.randomUUID());
         this.player = Association.forId(player);
         this.game = Association.forId(duel.game());

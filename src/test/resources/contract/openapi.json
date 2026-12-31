@@ -1437,10 +1437,10 @@
         }
       }
     },
-    "/api/me/locker/title": {
+    "/api/me/loadout/title": {
       "put": {
         "tags": [
-          "locker-controller"
+          "loadout-controller"
         ],
         "operationId": "wearTitle",
         "requestBody": {
@@ -1471,7 +1471,7 @@
       },
       "delete": {
         "tags": [
-          "locker-controller"
+          "loadout-controller"
         ],
         "operationId": "takeOffTitle",
         "responses": {
@@ -1491,10 +1491,10 @@
         }
       }
     },
-    "/api/me/locker/avatar": {
+    "/api/me/loadout/avatar": {
       "put": {
         "tags": [
-          "locker-controller"
+          "loadout-controller"
         ],
         "operationId": "wearAvatar",
         "requestBody": {
@@ -1525,7 +1525,7 @@
       },
       "delete": {
         "tags": [
-          "locker-controller"
+          "loadout-controller"
         ],
         "operationId": "takeOffAvatar",
         "responses": {
@@ -10494,13 +10494,13 @@
           }
         }
       },
-      "ArticleItem": {
+      "CosmeticItem": {
         "required": [
-          "acquisitions",
+          "acquiredAt",
           "avatarStyle",
           "code",
-          "condition",
           "type",
+          "unlocks",
           "usable"
         ],
         "type": "object",
@@ -10508,13 +10508,31 @@
           "code": {
             "type": "string",
             "enum": [
-              "MICAH_AVATAR"
+              "BASE_AVATAR",
+              "MICAH_AVATAR",
+              "LORELEI_AVATAR",
+              "NOTIONISTS_AVATAR",
+              "CLAP_EMOTE",
+              "FIRE_EMOTE",
+              "LAUGH_EMOTE",
+              "OUCH_EMOTE",
+              "GG_EMOTE",
+              "WAVE_EMOTE",
+              "READY_EMOTE",
+              "COOL_EMOTE",
+              "HEART_EMOTE",
+              "WINK_EMOTE",
+              "STAR_EMOTE",
+              "ROCKET_EMOTE",
+              "SKULL_EMOTE",
+              "CROWN_EMOTE"
             ]
           },
           "type": {
             "type": "string",
             "enum": [
-              "AVATAR_STYLE"
+              "AVATAR_STYLE",
+              "EMOTE"
             ]
           },
           "avatarStyle": {
@@ -10527,45 +10545,23 @@
               "NOTIONISTS"
             ]
           },
-          "acquisitions": {
+          "acquiredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "unlocks": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ArticleItemAcquisition"
+              "$ref": "#/components/schemas/CosmeticItemUnlock"
             }
-          },
-          "condition": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ArticleItemCondition"
-              }
-            ]
           },
           "usable": {
             "type": "boolean"
           }
         }
       },
-      "ArticleItemAcquisition": {
-        "required": [
-          "acquiredAt",
-          "origin"
-        ],
-        "type": "object",
-        "properties": {
-          "origin": {
-            "type": "string",
-            "enum": [
-              "BADGE"
-            ]
-          },
-          "acquiredAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "ArticleItemCondition": {
+      "CosmeticItemCondition": {
         "required": [
           "code",
           "family",
@@ -10663,16 +10659,41 @@
           }
         }
       },
-      "CollectionScreen": {
+      "CosmeticItemUnlock": {
         "required": [
-          "articles"
+          "condition",
+          "type"
         ],
         "type": "object",
         "properties": {
-          "articles": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "BADGE",
+              "PREMIUM"
+            ]
+          },
+          "condition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CosmeticItemCondition"
+              }
+            ]
+          }
+        }
+      },
+      "CollectionScreen": {
+        "required": [
+          "cosmetics"
+        ],
+        "type": "object",
+        "properties": {
+          "cosmetics": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ArticleItem"
+              "$ref": "#/components/schemas/CosmeticItem"
             }
           }
         }
@@ -11594,8 +11615,8 @@
       },
       "BadgeItem": {
         "required": [
-          "articles",
           "code",
+          "cosmetics",
           "family",
           "metric",
           "next",
@@ -11693,12 +11714,29 @@
               }
             ]
           },
-          "articles": {
+          "cosmetics": {
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
-                "MICAH_AVATAR"
+                "BASE_AVATAR",
+                "MICAH_AVATAR",
+                "LORELEI_AVATAR",
+                "NOTIONISTS_AVATAR",
+                "CLAP_EMOTE",
+                "FIRE_EMOTE",
+                "LAUGH_EMOTE",
+                "OUCH_EMOTE",
+                "GG_EMOTE",
+                "WAVE_EMOTE",
+                "READY_EMOTE",
+                "COOL_EMOTE",
+                "HEART_EMOTE",
+                "WINK_EMOTE",
+                "STAR_EMOTE",
+                "ROCKET_EMOTE",
+                "SKULL_EMOTE",
+                "CROWN_EMOTE"
               ]
             }
           }
@@ -11736,6 +11774,7 @@
           "cancelReason",
           "elo",
           "forfeiterId",
+          "gains",
           "gameId",
           "mastery",
           "me",
@@ -11744,7 +11783,6 @@
           "opponentPresent",
           "opponentScore",
           "outcome",
-          "reward",
           "rounds",
           "streakDay",
           "streaks",
@@ -11818,11 +11856,11 @@
           "tally": {
             "$ref": "#/components/schemas/ResultScreenTally"
           },
-          "reward": {
+          "gains": {
             "nullable": true,
             "allOf": [
               {
-                "$ref": "#/components/schemas/ResultScreenReward"
+                "$ref": "#/components/schemas/ResultScreenGains"
               }
             ]
           },
@@ -12001,7 +12039,7 @@
           }
         }
       },
-      "ResultScreenReward": {
+      "ResultScreenGains": {
         "required": [
           "victoryBonus",
           "xp"
@@ -12364,18 +12402,18 @@
       },
       "AvatarScreen": {
         "required": [
-          "articles",
-          "locker"
+          "cosmetics",
+          "loadout"
         ],
         "type": "object",
         "properties": {
-          "locker": {
-            "$ref": "#/components/schemas/PlayerLocker"
+          "loadout": {
+            "$ref": "#/components/schemas/PlayerLoadout"
           },
-          "articles": {
+          "cosmetics": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ArticleItem"
+              "$ref": "#/components/schemas/CosmeticItem"
             }
           }
         }
@@ -12395,7 +12433,7 @@
           }
         }
       },
-      "LockerStylesStyleAccess": {
+      "AvatarStyleAccess": {
         "required": [
           "state",
           "style"
@@ -12421,7 +12459,7 @@
           }
         }
       },
-      "PlayerLocker": {
+      "PlayerLoadout": {
         "required": [
           "avatar",
           "playerId",
@@ -12458,7 +12496,7 @@
           "styles": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/LockerStylesStyleAccess"
+              "$ref": "#/components/schemas/AvatarStyleAccess"
             }
           },
           "version": {
@@ -12563,12 +12601,12 @@
               "PROFILE",
               "SETTINGS",
               "PROGRESSION",
-              "LOCKER",
+              "COLLECTION",
               "FOLLOWS",
               "BLOCKS",
               "FOLLOWED_TOPICS",
               "GAMES",
-              "GAME_REWARD",
+              "GAME_GAINS",
               "WORKSHOP",
               "MODERATION"
             ]

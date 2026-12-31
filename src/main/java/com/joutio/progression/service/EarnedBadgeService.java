@@ -7,8 +7,8 @@ import com.joutio.progression.aggregate.PlayerStatistics;
 import com.joutio.progression.event.PlayerStatisticsEvent;
 import com.joutio.progression.repository.EarnedBadges;
 import com.joutio.progression.valueobject.Badge;
+import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.BadgeMetric;
-import com.joutio.progression.valueobject.BadgeRung;
 import com.joutio.progression.valueobject.BadgeStanding;
 import com.joutio.progression.valueobject.BadgeTier;
 import com.joutio.progression.valueobject.BadgeType;
@@ -45,8 +45,8 @@ public class EarnedBadgeService {
     /** Tout le catalogue, dans son ordre. La série d'assiduité montrée est celle en cours, même une fois le palier gagné. */
     @Transactional(readOnly = true)
     public List<BadgeStanding> standings(PlayerIdentifier player) {
-        Map<BadgeRung, Instant> held = badges.findByPlayer(Association.forId(player)).stream()
-                .collect(Collectors.toMap(EarnedBadge::getRung, EarnedBadge::getEarnedAt));
+        Map<BadgeLevel, Instant> held = badges.findByPlayer(Association.forId(player)).stream()
+                .collect(Collectors.toMap(EarnedBadge::getLevel, EarnedBadge::getEarnedAt));
         PlayerStatistics counted = statistics.of(player);
         TopicTally topics = masteries.tally(player);
         int dayStreak = statistics.dayStreak(player);
@@ -58,15 +58,15 @@ public class EarnedBadgeService {
     }
 
     /** Les paliers que ce duel, déjà compté, fait gagner. */
-    Set<BadgeRung> earn(PlayerIdentifier player, DuelFact duel) {
-        return earn(player, statistics.of(player).badgesAfter(duel, masteries.tally(player), rungs(player)), duel.endedAt());
+    Set<BadgeLevel> earn(PlayerIdentifier player, DuelFact duel) {
+        return earn(player, statistics.of(player).badgesAfter(duel, masteries.tally(player), levels(player)), duel.endedAt());
     }
 
     /** Le compteur et le badge qu'il fait gagner avancent ensemble. */
     @DomainEventHandler
     void on(PlayerStatisticsEvent event) {
         PlayerIdentifier player = event.player();
-        earn(player, statistics.of(player).badges(masteries.tally(player), rungs(player)), clock.instant());
+        earn(player, statistics.of(player).badges(masteries.tally(player), levels(player)), clock.instant());
     }
 
     @ApplicationModuleListener
@@ -74,21 +74,21 @@ public class EarnedBadgeService {
         badges.deleteByPlayer(Association.forId(new PlayerIdentifier(event.account().id())));
     }
 
-    private Set<BadgeRung> earn(PlayerIdentifier player, Set<BadgeRung> earned, Instant now) {
-        earned.forEach(rung -> badges.save(new EarnedBadge(player, rung, now)));
+    private Set<BadgeLevel> earn(PlayerIdentifier player, Set<BadgeLevel> earned, Instant now) {
+        earned.forEach(level -> badges.save(new EarnedBadge(player, level, now)));
         return earned;
     }
 
-    private Set<BadgeRung> rungs(PlayerIdentifier player) {
-        return badges.findByPlayer(Association.forId(player)).stream().map(EarnedBadge::getRung).collect(Collectors.toSet());
+    private Set<BadgeLevel> levels(PlayerIdentifier player) {
+        return badges.findByPlayer(Association.forId(player)).stream().map(EarnedBadge::getLevel).collect(Collectors.toSet());
     }
 
     /** La date de chaque palier acquis. */
-    private static Map<BadgeTier, Instant> tiers(Badge badge, Map<BadgeRung, Instant> held) {
+    private static Map<BadgeTier, Instant> tiers(Badge badge, Map<BadgeLevel, Instant> held) {
         Map<BadgeTier, Instant> earned = new EnumMap<>(BadgeTier.class);
-        held.forEach((rung, earnedAt) -> {
-            if (rung.badge() == badge) {
-                earned.put(rung.tier(), earnedAt);
+        held.forEach((level, earnedAt) -> {
+            if (level.badge() == badge) {
+                earned.put(level.tier(), earnedAt);
             }
         });
         return earned;

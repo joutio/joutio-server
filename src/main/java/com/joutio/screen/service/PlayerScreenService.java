@@ -1,5 +1,8 @@
 package com.joutio.screen.service;
 
+import com.joutio.collection.aggregate.Loadout;
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.service.GameService;
 import com.joutio.game.valueobject.GameHistoryFilter;
@@ -10,11 +13,8 @@ import com.joutio.player.service.BlockService;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.presence.service.VisitService;
-import com.joutio.progression.aggregate.Locker;
 import com.joutio.progression.aggregate.PlayerRating;
-import com.joutio.progression.service.LockerService;
 import com.joutio.progression.service.PlayerRatingService;
-import com.joutio.progression.valueobject.WornTitle;
 import com.joutio.screen.view.*;
 import com.joutio.shared.valueobject.Language;
 import java.util.List;
@@ -39,7 +39,7 @@ public class PlayerScreenService {
     private final VisitService visits;
     private final PlayerRowService rows;
     private final PlayerRatingService ratings;
-    private final LockerService lockers;
+    private final LoadoutService loadouts;
     private final GameService games;
     private final TopicItemService topics;
     private final MatchService matches;
@@ -48,7 +48,7 @@ public class PlayerScreenService {
         Player player = players.find(id).orElseThrow(ProfileNotFound::new);
         Language language = players.find(me).map(Player::getLanguage).orElse(Language.FR);
         PlayerRating rating = ratings.of(id);
-        WornTitle worn = lockers.find(id).flatMap(Locker::title).orElse(null);
+        WornTitle worn = loadouts.find(id).flatMap(Loadout::title).orElse(null);
         TopicItemService.NamedTopics named = topics.of(List.of(), worn, language);
         List<Game> recent = games.history(me,
                 new GameHistoryFilter(null, id, true, null),

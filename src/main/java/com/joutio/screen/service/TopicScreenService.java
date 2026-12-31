@@ -6,12 +6,12 @@ import com.joutio.game.valueobject.GameHistoryFilter;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.progression.aggregate.Locker;
+import com.joutio.collection.aggregate.Loadout;
 import com.joutio.progression.aggregate.TopicMastery;
-import com.joutio.progression.service.LockerService;
+import com.joutio.collection.service.LoadoutService;
 import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.progression.valueobject.LeaderboardScope;
-import com.joutio.progression.valueobject.WornTitle;
+import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.screen.view.LeaderboardRowItem;
 import com.joutio.screen.view.MasteryItem;
 import com.joutio.screen.view.TopicScreen;
@@ -50,7 +50,7 @@ public class TopicScreenService {
     private final QuestionService questions;
     private final PlayerService players;
     private final TopicMasteryService masteries;
-    private final LockerService lockers;
+    private final LoadoutService loadouts;
     private final GameService games;
     private final LeaderboardScreenService leaderboards;
     private final MatchService matches;
@@ -88,7 +88,7 @@ public class TopicScreenService {
 
     private List<TopicTitleItem> titles(Topic topic, TopicMastery mine, PlayerIdentifier me, Language language) {
         Map<TitleTier, Instant> unlocked = mine == null ? Map.of() : mine.getTitles();
-        WornTitle worn = lockers.find(me).flatMap(Locker::title).orElse(null);
+        WornTitle worn = loadouts.find(me).flatMap(Loadout::title).orElse(null);
         return Arrays.stream(TitleTier.values())
                 .map(tier -> new TopicTitleItem(
                         tier,

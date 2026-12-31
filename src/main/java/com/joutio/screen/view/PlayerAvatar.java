@@ -1,6 +1,6 @@
 package com.joutio.screen.view;
 
-import com.joutio.progression.valueobject.Avatar;
+import com.joutio.collection.valueobject.Avatar;
 import java.util.Map;
 
 /** L'avatar porté par un joueur : son style et ses traits. */

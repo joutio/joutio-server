@@ -168,10 +168,9 @@ public class Room extends AbstractAggregateRoot<Room> implements AggregateRoot<R
         return this;
     }
 
-    /** L'initiateur ; après un appariement, que personne n'a lancé, chacun des deux joueurs. */
+    /** Chacun des joueurs assis, même après avoir accepté un défi. */
     public Room cancel(PlayerIdentifier player, Instant now) {
-        boolean allowed = origin == RoomOrigin.MATCHMAKING ? players().contains(player) : initiator.pointsTo(player);
-        if (waiting() && !allowed) {
+        if (waiting() && !players().contains(player)) {
             throw new PlayerNotInRoom(player);
         }
         return cancel(now);

@@ -98,19 +98,20 @@ class RoomTests {
     }
 
     @Test
-    void onlyTheInitiatorCancels() {
-        refused(() -> named.cancel(bob, NOW), 400, "room:playerNotInRoom");
-        assertThat(named.cancel(ada, NOW).getStatus()).isEqualTo(RoomStatus.CANCELLED);
-        named.cancel(bob, NOW);
+    void eitherPlayerCancelsWhateverTheOrigin() {
+        for (RoomOrigin origin : List.of(RoomOrigin.CHALLENGE, RoomOrigin.REMATCH, RoomOrigin.MATCHMAKING)) {
+            for (PlayerIdentifier player : List.of(ada, bob)) {
+                Room room = new Room(GameFixtures.played(topic), origin, ada, bob, null, NOW);
+                refused(() -> room.cancel(eve, NOW), 400, "room:playerNotInRoom");
+                assertThat(room.cancel(player, NOW).getStatus()).isEqualTo(RoomStatus.CANCELLED);
+            }
+        }
     }
 
     @Test
-    void eitherPlayerCancelsAMatchedRoom() {
-        for (PlayerIdentifier player : List.of(ada, bob)) {
-            Room matched = new Room(GameFixtures.played(topic), RoomOrigin.MATCHMAKING, ada, bob, null, NOW);
-            refused(() -> matched.cancel(eve, NOW), 400, "room:playerNotInRoom");
-            assertThat(matched.cancel(player, NOW).getStatus()).isEqualTo(RoomStatus.CANCELLED);
-        }
+    void theGuestOfASharedRoomCancelsOnlyOnceSeated() {
+        refused(() -> shared.cancel(bob, NOW), 400, "room:playerNotInRoom");
+        assertThat(shared.enter(bob).cancel(bob, NOW).getStatus()).isEqualTo(RoomStatus.CANCELLED);
     }
 
     @Test

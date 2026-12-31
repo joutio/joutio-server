@@ -3,8 +3,10 @@ package com.joutio.collection.valueobject;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
+import lombok.Getter;
 
 /** Le style d'un avatar : il se porte quand son cosmétique est utilisable. */
+@Getter
 public enum AvatarStyle {
     BASE(Cosmetic.BASE_AVATAR),
     MICAH(Cosmetic.MICAH_AVATAR),
@@ -21,10 +23,7 @@ public enum AvatarStyle {
         return Arrays.stream(values()).filter(style -> style.cosmetic == cosmetic).findFirst();
     }
 
-    public AvatarStyleState state(boolean premium, Set<Cosmetic> owned) {
-        if (cosmetic.usable(premium, owned)) {
-            return AvatarStyleState.AVAILABLE;
-        }
-        return cosmetic.earnable() ? AvatarStyleState.REWARD_LOCKED : AvatarStyleState.PREMIUM_LOCKED;
+    public CosmeticState state(boolean premium, Set<Cosmetic> owned) {
+        return cosmetic.state(premium, owned);
     }
 }

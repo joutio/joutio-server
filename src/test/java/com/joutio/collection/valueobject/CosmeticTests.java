@@ -2,9 +2,6 @@ package com.joutio.collection.valueobject;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.joutio.collection.valueobject.Unlock.BadgeUnlock;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -24,11 +21,9 @@ class CosmeticTests {
         assertThat(Cosmetic.values()).filteredOn(Cosmetic::free).allSatisfy(it -> assertThat(it.getUnlocks()).hasSize(1));
     }
 
-    /** L'écran de résultat annonce un seul cosmétique par badge. */
     @Test
-    void aLevelGivesAtMostOneCosmetic() {
-        List<BadgeUnlock> badges = Arrays.stream(Cosmetic.values()).flatMap(it -> it.getUnlocks().stream()).filter(BadgeUnlock.class::isInstance).map(BadgeUnlock.class::cast).toList();
-        assertThat(badges).doesNotHaveDuplicates();
-        assertThat(badges).allSatisfy(it -> assertThat(Cosmetic.givenBy(it.level())).hasSize(1));
+    void eachStyleAndTraitCosmeticOpensOne() {
+        assertThat(Cosmetic.values()).filteredOn(it -> it.getType() == CosmeticType.AVATAR_STYLE).allSatisfy(it -> assertThat(AvatarStyle.of(it)).isPresent());
+        assertThat(Cosmetic.values()).filteredOn(it -> it.getType() == CosmeticType.AVATAR_TRAIT).allSatisfy(it -> assertThat(AvatarTrait.of(it)).isPresent());
     }
 }

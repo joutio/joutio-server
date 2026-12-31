@@ -9,8 +9,8 @@ import com.joutio.collection.event.LoadoutEvent.PlayerTitleTakenOff;
 import com.joutio.collection.event.LoadoutEvent.PlayerTitleWorn;
 import com.joutio.collection.valueobject.Avatar;
 import com.joutio.collection.valueobject.AvatarStyle;
-import com.joutio.collection.valueobject.AvatarStyleState;
 import com.joutio.collection.valueobject.Cosmetic;
+import com.joutio.collection.valueobject.CosmeticState;
 import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.shared.problem.Problem;
@@ -58,14 +58,14 @@ class LoadoutTests {
     @Test
     void eachStyleHasItsCondition() {
         assertThat(AvatarStyle.values()).containsExactly(AvatarStyle.BASE, AvatarStyle.MICAH, AvatarStyle.LORELEI, AvatarStyle.NOTIONISTS);
-        assertThat(AvatarStyle.BASE.state(false, Set.of())).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.MICAH.state(false, Set.of())).isEqualTo(AvatarStyleState.REWARD_LOCKED);
-        assertThat(AvatarStyle.MICAH.state(false, OWNED)).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.MICAH.state(true, Set.of())).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.LORELEI.state(true, Set.of())).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.LORELEI.state(false, Set.of(Cosmetic.LORELEI_AVATAR))).isEqualTo(AvatarStyleState.AVAILABLE);
-        assertThat(AvatarStyle.LORELEI.state(false, OWNED)).isEqualTo(AvatarStyleState.PREMIUM_LOCKED);
-        assertThat(AvatarStyle.NOTIONISTS.state(false, OWNED)).isEqualTo(AvatarStyleState.PREMIUM_LOCKED);
+        assertThat(AvatarStyle.BASE.state(false, Set.of())).isEqualTo(CosmeticState.AVAILABLE);
+        assertThat(AvatarStyle.MICAH.state(false, Set.of())).isEqualTo(CosmeticState.REWARD_LOCKED);
+        assertThat(AvatarStyle.MICAH.state(false, OWNED)).isEqualTo(CosmeticState.AVAILABLE);
+        assertThat(AvatarStyle.MICAH.state(true, Set.of())).isEqualTo(CosmeticState.AVAILABLE);
+        assertThat(AvatarStyle.LORELEI.state(true, Set.of())).isEqualTo(CosmeticState.AVAILABLE);
+        assertThat(AvatarStyle.LORELEI.state(false, Set.of(Cosmetic.LORELEI_AVATAR))).isEqualTo(CosmeticState.AVAILABLE);
+        assertThat(AvatarStyle.LORELEI.state(false, OWNED)).isEqualTo(CosmeticState.PREMIUM_LOCKED);
+        assertThat(AvatarStyle.NOTIONISTS.state(false, OWNED)).isEqualTo(CosmeticState.PREMIUM_LOCKED);
 
         loadout.wearAvatar(BASE, false, Set.of());
         refused(() -> loadout.wearAvatar(MICAH, false, Set.of()), "authorization:articleLocked", 403);
@@ -75,6 +75,29 @@ class LoadoutTests {
         loadout.wearAvatar(LORELEI, true, Set.of());
         loadout.wearAvatar(NOTIONISTS, true, Set.of());
         assertThat(loadout.avatar()).contains(NOTIONISTS);
+    }
+
+    @Test
+    void aTraitToUnlockIsRefusedUntilEarned() {
+        Avatar round = new Avatar(AvatarStyle.MICAH, Map.of("glasses", "round", "hair", "full"));
+        Avatar square = new Avatar(AvatarStyle.MICAH, Map.of("glasses", "square"));
+        refused(() -> loadout.wearAvatar(round, false, OWNED), "authorization:articleLocked", 403);
+        refused(() -> loadout.wearAvatar(round, true, Set.of(Cosmetic.MICAH_SQUARE_GLASSES_TRAIT)), "authorization:articleLocked", 403);
+        refused(() -> loadout.wearAvatar(round, false, Set.of(Cosmetic.MICAH_ROUND_GLASSES_TRAIT)), "authorization:articleLocked", 403);
+        assertThat(loadout.avatar()).isEmpty();
+
+        loadout.wearAvatar(round, false, Set.of(Cosmetic.MICAH_AVATAR, Cosmetic.MICAH_ROUND_GLASSES_TRAIT));
+        assertThat(loadout.avatar()).contains(round);
+        loadout.wearAvatar(square, true, Set.of(Cosmetic.MICAH_SQUARE_GLASSES_TRAIT));
+        assertThat(loadout.avatar()).contains(square);
+    }
+
+    @Test
+    void theOtherTraitsAreFree() {
+        loadout.wearAvatar(new Avatar(AvatarStyle.MICAH, Map.of("glasses", "none")), false, OWNED);
+        Avatar sameValueElsewhere = new Avatar(AvatarStyle.LORELEI, Map.of("glasses", "round"));
+        loadout.wearAvatar(sameValueElsewhere, true, Set.of());
+        assertThat(loadout.avatar()).contains(sameValueElsewhere);
     }
 
     @Test

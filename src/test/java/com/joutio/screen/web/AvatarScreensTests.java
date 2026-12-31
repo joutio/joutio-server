@@ -117,9 +117,10 @@ class AvatarScreensTests {
         assertThat(loadout.path("version").asLong()).isEqualTo(-1);
         assertThat(loadout.path("styles")).extracting(it -> it.path("style").asString() + " " + it.path("state").asString())
                 .containsExactly("BASE AVAILABLE", "MICAH REWARD_LOCKED", "LORELEI PREMIUM_LOCKED", "NOTIONISTS PREMIUM_LOCKED");
-        assertThat(screen.path("cosmetics")).extracting(it -> it.path("code").asString()).containsExactly("BASE_AVATAR", "MICAH_AVATAR", "LORELEI_AVATAR", "NOTIONISTS_AVATAR");
+        assertThat(screen.path("cosmetics")).extracting(it -> it.path("code").asString()).containsExactly(
+                "BASE_AVATAR", "MICAH_AVATAR", "LORELEI_AVATAR", "NOTIONISTS_AVATAR", "MICAH_ROUND_GLASSES_TRAIT", "MICAH_SQUARE_GLASSES_TRAIT");
         assertThat(screen.path("cosmetics")).extracting(AvatarScreensTests::unlocks)
-                .containsExactly(List.of("FREE"), List.of("BADGE", "PREMIUM"), List.of("PREMIUM"), List.of("PREMIUM"));
+                .containsExactly(List.of("FREE"), List.of("BADGE", "PREMIUM"), List.of("PREMIUM"), List.of("PREMIUM"), List.of("BADGE"), List.of("BADGE"));
         assertThat(screen.path("cosmetics").path(0).path("usable").asBoolean()).isTrue();
         assertThat(screen.path("cosmetics").path(1).path("unlocks").path(1).path("condition").isNull()).isTrue();
         JsonNode cosmetic = screen.path("cosmetics").path(1);
@@ -135,6 +136,13 @@ class AvatarScreensTests {
         assertThat(cosmetic.path("unlocks").path(0).path("condition").path("target").asInt()).isEqualTo(7);
         assertThat(cosmetic.path("unlocks").path(0).path("condition").path("progress").asInt()).isZero();
         assertThat(cosmetic.path("usable").asBoolean()).isFalse();
+        JsonNode glasses = screen.path("cosmetics").path(4);
+        assertThat(glasses.path("type").asString()).isEqualTo("AVATAR_TRAIT");
+        assertThat(glasses.path("avatarStyle").isNull()).isTrue();
+        assertThat(glasses.path("avatarTrait").path("style").asString()).isEqualTo("MICAH");
+        assertThat(glasses.path("avatarTrait").path("trait").asString()).isEqualTo("glasses");
+        assertThat(glasses.path("avatarTrait").path("value").asString()).isEqualTo("round");
+        assertThat(glasses.path("unlocks").path(0).path("condition").path("code").asString()).isEqualTo("VISION");
     }
 
     @Test
@@ -164,7 +172,7 @@ class AvatarScreensTests {
     @Test
     void whatIsFreeStaysOutOfTheCollection() throws Exception {
         assertThat(shown(ada, "profile/collection").path("cosmetics")).extracting(it -> it.path("code").asString()).containsExactly(
-                "MICAH_AVATAR", "LORELEI_AVATAR", "NOTIONISTS_AVATAR",
+                "MICAH_AVATAR", "LORELEI_AVATAR", "NOTIONISTS_AVATAR", "MICAH_ROUND_GLASSES_TRAIT", "MICAH_SQUARE_GLASSES_TRAIT",
                 "READY_EMOTE", "COOL_EMOTE", "HEART_EMOTE", "WINK_EMOTE", "STAR_EMOTE", "ROCKET_EMOTE", "SKULL_EMOTE", "CROWN_EMOTE");
     }
 
@@ -187,6 +195,8 @@ class AvatarScreensTests {
     @Test
     void aRefusedChoiceKeepsItsType() {
         refused(put(ada, "avatar", "{\"style\":\"MICAH\"}"), HttpStatus.FORBIDDEN, "authorization:articleLocked");
+        assiduous(bob);
+        refused(put(bob, "avatar", "{\"style\":\"MICAH\",\"traits\":{\"glasses\":\"round\"}}"), HttpStatus.FORBIDDEN, "authorization:articleLocked");
         refused(put(ada, "avatar", "{\"style\":\"LORELEI\"}"), HttpStatus.FORBIDDEN, "authorization:premiumRequired");
         refused(put(ada, "avatar", "{\"style\":\"BASE\",\"traits\":{\"Hair\":\"a\"}}"), HttpStatus.BAD_REQUEST, "profile:avatarTraitsInvalid");
         refused(put(ada, "title", "{\"topicId\":\"" + topic.id() + "\",\"tier\":\"FER\"}"), HttpStatus.BAD_REQUEST, "profile:titleNotEarned");

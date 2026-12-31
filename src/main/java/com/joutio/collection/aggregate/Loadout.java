@@ -9,8 +9,8 @@ import com.joutio.collection.problem.LoadoutProblem.CosmeticLocked;
 import com.joutio.collection.problem.LoadoutProblem.TitleNotEarned;
 import com.joutio.collection.valueobject.Avatar;
 import com.joutio.collection.valueobject.AvatarStyle;
-import com.joutio.collection.valueobject.AvatarStyleState;
 import com.joutio.collection.valueobject.Cosmetic;
+import com.joutio.collection.valueobject.CosmeticState;
 import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.identity.problem.AccountProblem.PremiumRequired;
 import com.joutio.player.aggregate.Player;
@@ -68,11 +68,13 @@ public class Loadout extends AbstractAggregateRoot<Loadout> implements Aggregate
         if (avatar().equals(Optional.of(next))) {
             return this;
         }
-        switch (next.style().state(premium, owned)) {
-            case AVAILABLE -> {
+        for (Cosmetic cosmetic : next.cosmetics()) {
+            switch (cosmetic.state(premium, owned)) {
+                case AVAILABLE -> {
+                }
+                case REWARD_LOCKED -> throw new CosmeticLocked();
+                case PREMIUM_LOCKED -> throw new PremiumRequired("This feature is reserved for Premium accounts");
             }
-            case REWARD_LOCKED -> throw new CosmeticLocked();
-            case PREMIUM_LOCKED -> throw new PremiumRequired("This feature is reserved for Premium accounts");
         }
         avatarStyle = next.style();
         traits.clear();
@@ -90,9 +92,9 @@ public class Loadout extends AbstractAggregateRoot<Loadout> implements Aggregate
         return this;
     }
 
-    /** Rend l'avatar qui n'est plus permis ; un style gagné reste porté. */
+    /** Rend l'avatar dont le style n'est plus permis ; un style gagné reste porté. */
     public Loadout returnLentAvatar(boolean premium, Set<Cosmetic> owned) {
-        if (avatarStyle == null || avatarStyle.state(premium, owned) == AvatarStyleState.AVAILABLE) {
+        if (avatarStyle == null || avatarStyle.state(premium, owned) == CosmeticState.AVAILABLE) {
             return this;
         }
         return takeOffAvatar();

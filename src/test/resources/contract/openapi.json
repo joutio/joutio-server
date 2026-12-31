@@ -10642,10 +10642,36 @@
           }
         }
       },
+      "AvatarTraitItem": {
+        "required": [
+          "style",
+          "trait",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "enum": [
+              "BASE",
+              "MICAH",
+              "LORELEI",
+              "NOTIONISTS"
+            ]
+          },
+          "trait": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
       "CosmeticItem": {
         "required": [
           "acquiredAt",
           "avatarStyle",
+          "avatarTrait",
           "code",
           "type",
           "unlocks",
@@ -10660,6 +10686,8 @@
               "MICAH_AVATAR",
               "LORELEI_AVATAR",
               "NOTIONISTS_AVATAR",
+              "MICAH_ROUND_GLASSES_TRAIT",
+              "MICAH_SQUARE_GLASSES_TRAIT",
               "CLAP_EMOTE",
               "FIRE_EMOTE",
               "LAUGH_EMOTE",
@@ -10680,6 +10708,7 @@
             "type": "string",
             "enum": [
               "AVATAR_STYLE",
+              "AVATAR_TRAIT",
               "EMOTE"
             ]
           },
@@ -10691,6 +10720,14 @@
               "MICAH",
               "LORELEI",
               "NOTIONISTS"
+            ]
+          },
+          "avatarTrait": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AvatarTraitItem"
+              }
             ]
           },
           "acquiredAt": {
@@ -11104,6 +11141,8 @@
               "MICAH_AVATAR",
               "LORELEI_AVATAR",
               "NOTIONISTS_AVATAR",
+              "MICAH_ROUND_GLASSES_TRAIT",
+              "MICAH_SQUARE_GLASSES_TRAIT",
               "CLAP_EMOTE",
               "FIRE_EMOTE",
               "LAUGH_EMOTE",
@@ -11914,28 +11953,70 @@
           "cosmetics": {
             "type": "array",
             "items": {
-              "type": "string",
-              "enum": [
-                "BASE_AVATAR",
-                "MICAH_AVATAR",
-                "LORELEI_AVATAR",
-                "NOTIONISTS_AVATAR",
-                "CLAP_EMOTE",
-                "FIRE_EMOTE",
-                "LAUGH_EMOTE",
-                "OUCH_EMOTE",
-                "GG_EMOTE",
-                "WAVE_EMOTE",
-                "READY_EMOTE",
-                "COOL_EMOTE",
-                "HEART_EMOTE",
-                "WINK_EMOTE",
-                "STAR_EMOTE",
-                "ROCKET_EMOTE",
-                "SKULL_EMOTE",
-                "CROWN_EMOTE"
-              ]
+              "$ref": "#/components/schemas/EarnedCosmeticItem"
             }
+          }
+        }
+      },
+      "EarnedCosmeticItem": {
+        "required": [
+          "avatarStyle",
+          "avatarTrait",
+          "code",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "BASE_AVATAR",
+              "MICAH_AVATAR",
+              "LORELEI_AVATAR",
+              "NOTIONISTS_AVATAR",
+              "MICAH_ROUND_GLASSES_TRAIT",
+              "MICAH_SQUARE_GLASSES_TRAIT",
+              "CLAP_EMOTE",
+              "FIRE_EMOTE",
+              "LAUGH_EMOTE",
+              "OUCH_EMOTE",
+              "GG_EMOTE",
+              "WAVE_EMOTE",
+              "READY_EMOTE",
+              "COOL_EMOTE",
+              "HEART_EMOTE",
+              "WINK_EMOTE",
+              "STAR_EMOTE",
+              "ROCKET_EMOTE",
+              "SKULL_EMOTE",
+              "CROWN_EMOTE"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "AVATAR_STYLE",
+              "AVATAR_TRAIT",
+              "EMOTE"
+            ]
+          },
+          "avatarStyle": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BASE",
+              "MICAH",
+              "LORELEI",
+              "NOTIONISTS"
+            ]
+          },
+          "avatarTrait": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AvatarTraitItem"
+              }
+            ]
           }
         }
       },
@@ -15088,6 +15169,8 @@
               "MICAH_AVATAR",
               "LORELEI_AVATAR",
               "NOTIONISTS_AVATAR",
+              "MICAH_ROUND_GLASSES_TRAIT",
+              "MICAH_SQUARE_GLASSES_TRAIT",
               "CLAP_EMOTE",
               "FIRE_EMOTE",
               "LAUGH_EMOTE",
@@ -15172,6 +15255,8 @@
                 "MICAH_AVATAR",
                 "LORELEI_AVATAR",
                 "NOTIONISTS_AVATAR",
+                "MICAH_ROUND_GLASSES_TRAIT",
+                "MICAH_SQUARE_GLASSES_TRAIT",
                 "CLAP_EMOTE",
                 "FIRE_EMOTE",
                 "LAUGH_EMOTE",
@@ -15236,6 +15321,8 @@
               "MICAH_AVATAR",
               "LORELEI_AVATAR",
               "NOTIONISTS_AVATAR",
+              "MICAH_ROUND_GLASSES_TRAIT",
+              "MICAH_SQUARE_GLASSES_TRAIT",
               "CLAP_EMOTE",
               "FIRE_EMOTE",
               "LAUGH_EMOTE",

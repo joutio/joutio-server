@@ -15,11 +15,11 @@ import org.jspecify.annotations.Nullable;
  * n'a pas à connaître. `next` est absent d'un exploit et du dernier palier. `cosmetics` : ce que ce palier ajoute au Coffre.
  */
 public record BadgeItem(Badge code, BadgeType type, BadgeFamily family, BadgeTier tier, BadgeMetric metric, int target,
-                        @Nullable NextBadgeItem next, List<Cosmetic> cosmetics) {
+                        @Nullable NextBadgeItem next, List<EarnedCosmeticItem> cosmetics) {
 
     public static BadgeItem of(BadgeLevel level) {
         Badge badge = level.badge();
         NextBadgeItem next = badge.tierAfter(level.tier()).map(tier -> new NextBadgeItem(tier, badge.target(tier))).orElse(null);
-        return new BadgeItem(badge, badge.type(), badge.family(), level.tier(), badge.metric(), level.target(), next, Cosmetic.givenBy(level));
+        return new BadgeItem(badge, badge.type(), badge.family(), level.tier(), badge.metric(), level.target(), next, Cosmetic.givenBy(level).stream().map(EarnedCosmeticItem::of).toList());
     }
 }

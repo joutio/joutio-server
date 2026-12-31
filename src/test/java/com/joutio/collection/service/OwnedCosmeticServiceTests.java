@@ -105,6 +105,12 @@ class OwnedCosmeticServiceTests {
     }
 
     @Test
+    void aBadgeAlsoGivesItsTrait() {
+        earn(new BadgeLevel(Badge.PRECISION, BadgeTier.BRONZE));
+        assertThat(ownedCosmetics.cosmetics(ada)).containsExactly(Cosmetic.MICAH_SQUARE_GLASSES_TRAIT);
+    }
+
+    @Test
     void aBadgeWithoutRewardGivesNothing() {
         earn(new BadgeLevel(Badge.ASSIDUITY, BadgeTier.FER));
         assertThat(ownedCosmetics.of(ada)).isEmpty();
@@ -137,13 +143,15 @@ class OwnedCosmeticServiceTests {
         UUID assiduous = existing("ASSIDUITY", "BRONZE");
         existing("ASSIDUITY", "FER");
         UUID duelist = existing("DUELIST", "OR");
+        UUID observer = existing("VISION", "BRONZE");
         migrations.target("latest").load().migrate();
         Flyway.configure().dataSource(database).schemas("before_cosmetics").locations("classpath:db/migration/collection")
                 .table("flyway_schema_history_collection").baselineOnMigrate(true).baselineVersion("0").load().migrate();
         assertThat(jdbc.sql("""
                 select player || ' ' || cosmetic || ' ' || (acquired_at = '2026-12-01T12:00:00Z')
                 from before_cosmetics.owned_cosmetic""").query(String.class).list())
-                .containsExactlyInAnyOrder(assiduous + " MICAH_AVATAR true", duelist + " ROCKET_EMOTE true");
+                .containsExactlyInAnyOrder(assiduous + " MICAH_AVATAR true", duelist + " ROCKET_EMOTE true",
+                        observer + " MICAH_ROUND_GLASSES_TRAIT true");
     }
 
     UUID existing(String badge, String tier) {

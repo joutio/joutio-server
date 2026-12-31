@@ -15,12 +15,13 @@ import org.jspecify.annotations.Nullable;
  * Un cosmétique du catalogue, vu par le joueur.
  *
  * @param avatarStyle le style qu'il ouvre, pour un {@code AVATAR_STYLE}
+ * @param avatarTrait la valeur du trait qu'il ouvre, pour un {@code AVATAR_TRAIT}
  * @param acquiredAt  la date du gain, {@code null} tant qu'il n'est pas possédé
  * @param unlocks     les façons de le débloquer
  * @param usable      offert à tous, possédé, ou prêté par Premium
  */
-public record CosmeticItem(Cosmetic code, CosmeticType type, PlayerAvatar.@Nullable Style avatarStyle, @Nullable Instant acquiredAt,
-                          List<Unlock> unlocks, boolean usable) {
+public record CosmeticItem(Cosmetic code, CosmeticType type, PlayerAvatar.@Nullable Style avatarStyle, @Nullable AvatarTraitItem avatarTrait,
+                          @Nullable Instant acquiredAt, List<Unlock> unlocks, boolean usable) {
 
     public enum UnlockType {
         FREE,

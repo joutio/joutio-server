@@ -19,6 +19,9 @@ public enum Cosmetic {
     LORELEI_AVATAR(CosmeticType.AVATAR_STYLE, new PremiumUnlock()),
     NOTIONISTS_AVATAR(CosmeticType.AVATAR_STYLE, new PremiumUnlock()),
 
+    MICAH_ROUND_GLASSES_TRAIT(CosmeticType.AVATAR_TRAIT, new BadgeUnlock(new BadgeLevel(Badge.VISION, BadgeTier.BRONZE))),
+    MICAH_SQUARE_GLASSES_TRAIT(CosmeticType.AVATAR_TRAIT, new BadgeUnlock(new BadgeLevel(Badge.PRECISION, BadgeTier.BRONZE))),
+
     CLAP_EMOTE(CosmeticType.EMOTE, new FreeUnlock()),
     FIRE_EMOTE(CosmeticType.EMOTE, new FreeUnlock()),
     LAUGH_EMOTE(CosmeticType.EMOTE, new FreeUnlock()),
@@ -60,5 +63,12 @@ public enum Cosmetic {
     /** Offert à tous, possédé, ou prêté par Premium. */
     public boolean usable(boolean premium, Set<Cosmetic> owned) {
         return free() || owned.contains(this) || premium && unlocks.contains(new PremiumUnlock());
+    }
+
+    public CosmeticState state(boolean premium, Set<Cosmetic> owned) {
+        if (usable(premium, owned)) {
+            return CosmeticState.AVAILABLE;
+        }
+        return earnable() ? CosmeticState.REWARD_LOCKED : CosmeticState.PREMIUM_LOCKED;
     }
 }

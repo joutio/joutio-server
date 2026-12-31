@@ -18,7 +18,7 @@ public abstract sealed class LoadoutProblem extends Problem {
     public static final class CosmeticLocked extends LoadoutProblem {
 
         public CosmeticLocked() {
-            super(HttpStatus.FORBIDDEN, "urn:joutio:authorization:articleLocked", "This cosmetic is unlocked by a reward or Premium");
+            super(HttpStatus.FORBIDDEN, "urn:joutio:authorization:articleLocked", "This cosmetic has not been unlocked");
         }
     }
 

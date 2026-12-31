@@ -48,7 +48,7 @@ public class AvatarScreenService {
                         .map(style -> new AvatarStyleAccess(PlayerAvatar.Style.valueOf(style.name()), style.state(premium, owned)))
                         .toList(),
                 loadout.map(Loadout::getVersion).orElse(-1L));
-        List<CosmeticItem> styles = collection.cosmetics(me, it -> it.getType() == CosmeticType.AVATAR_STYLE);
-        return new AvatarScreen(shown, styles);
+        List<CosmeticItem> cosmetics = collection.cosmetics(me, it -> it.getType() == CosmeticType.AVATAR_STYLE || it.getType() == CosmeticType.AVATAR_TRAIT);
+        return new AvatarScreen(shown, cosmetics);
     }
 }

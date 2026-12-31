@@ -15,6 +15,7 @@ import com.joutio.progression.service.EarnedBadgeService;
 import com.joutio.progression.valueobject.Badge;
 import com.joutio.progression.valueobject.BadgeLevel;
 import com.joutio.progression.valueobject.BadgeStanding;
+import com.joutio.screen.view.AvatarTraitItem;
 import com.joutio.screen.view.CollectionScreen;
 import com.joutio.screen.view.CosmeticItem;
 import com.joutio.screen.view.PlayerAvatar;
@@ -53,6 +54,7 @@ public class CollectionScreenService {
                 cosmetic,
                 cosmetic.getType(),
                 AvatarStyle.of(cosmetic).map(it -> PlayerAvatar.Style.valueOf(it.name())).orElse(null),
+                AvatarTraitItem.of(cosmetic),
                 Optional.ofNullable(owned.get(cosmetic)).map(OwnedCosmetic::getAcquiredAt).orElse(null),
                 cosmetic.getUnlocks().stream().map(unlock -> unlock(unlock, standings)).toList(),
                 cosmetic.usable(premium, owned.keySet()))).toList();

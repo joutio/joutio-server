@@ -45,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MatchmakingService {
 
     private final Matchmakings matchmakings;
+    private final QuickMatchService quickMatches;
     private final RoomService rooms;
     private final GamePreparationService preparation;
     private final PlayerRatingService ratings;
@@ -59,15 +60,24 @@ public class MatchmakingService {
         return matchmakings.save(new Matchmaking(player, played, ratings.of(player).getRating(), clock.instant())).getId();
     }
 
-    /** L'écran de la recherche est affiché : elle démarre et le joueur devient appariable. La rappeler ne change rien. */
+    /**
+     * L'écran de la recherche est affiché : elle démarre et le joueur devient appariable. Sa partie rapide se ferme ; si personne n'est là, les
+     * absents qui pourraient jouer avec lui sont prévenus. La rappeler ne change rien.
+     */
     public void start(MatchmakingIdentifier id, PlayerIdentifier player) {
         Matchmaking search = own(id, player);
         boolean unstarted = search.getStatus() == MatchmakingStatus.PREPARING || search.getStatus() == MatchmakingStatus.CANCELLED;
         if (unstarted && search.getTopic() != null) {
             published(search.getTopic().getId());
         }
+        if (unstarted) {
+            quickMatches.close(player);
+        }
         matchmakings.save(search.start(clock.instant()));
         pair(search);
+        if (unstarted && search.searching(clock.instant())) {
+            quickMatches.call(player, search.getTopic(), search.getRating());
+        }
     }
 
     public void cancel(MatchmakingIdentifier id, PlayerIdentifier player) {
@@ -76,7 +86,7 @@ public class MatchmakingService {
 
     /**
      * Un joueur choisit une recherche en cours : leur salon s'ouvre aussitôt. Deux choix simultanés : le second trouve une version plus
-     * récente, recommence, et voit la place prise. Son propre choix répété rend le même salon.
+     * récente, recommence, et voit la place prise. Son propre choix répété rend le même salon. Sa partie rapide se ferme.
      */
     public RoomIdentifier choose(MatchmakingIdentifier id, PlayerIdentifier player) {
         Instant now = clock.instant();
@@ -85,9 +95,10 @@ public class MatchmakingService {
             return search.getRoom().getId();
         }
         PlayerIdentifier searcher = search.requireOpenTo(player, now).getPlayer().getId();
-        PlayedTopic played = topic(search.getTopic(), List.of(searcher, player)).orElseThrow(TopicUnavailable::new);
+        PlayedTopic played = preparation.topic(search.getTopic(), List.of(searcher, player)).orElseThrow(TopicUnavailable::new);
         RoomIdentifier room = rooms.open(played.topicId(), RoomOrigin.MATCHMAKING, searcher, player, null);
         matchmakings.save(search.match(player, played, room, now));
+        quickMatches.close(player);
         return room;
     }
 
@@ -96,15 +107,15 @@ public class MatchmakingService {
     public List<Matchmaking> open(PlayerIdentifier player, int limit) {
         return matchmakings.findOthers(Association.forId(player), ratings.of(player).getRating(), clock.instant()).stream()
                 .filter(it -> !blocks.between(player, it.getPlayer().getId()))
-                .filter(it -> topic(it.getTopic(), List.of(it.getPlayer().getId(), player)).isPresent())
+                .filter(it -> preparation.topic(it.getTopic(), List.of(it.getPlayer().getId(), player)).isPresent())
                 .limit(limit)
                 .toList();
     }
 
-    /** Jusqu'à quand quelqu'un cherche, si rien ne change ; vide si personne ne cherche. */
+    /** Combien de joueurs attendent un adversaire, en cherchant ou avec une partie rapide. */
     @Transactional(readOnly = true)
-    public Optional<Instant> searchingUntil() {
-        return matchmakings.findLastDeadline(clock.instant());
+    public int waiting() {
+        return matchmakings.countSearching(clock.instant()) + quickMatches.count();
     }
 
     /** Essaie d'apparier cette recherche, ou la termine à son échéance. */
@@ -170,7 +181,10 @@ public class MatchmakingService {
         return topics.find(topic).filter(Topic::published).orElseThrow(TopicUnavailable::new);
     }
 
-    /** Deux essais simultanés sur la même recherche : le second trouve une version plus récente, recommence, et la voit appariée. */
+    /**
+     * Avec une autre recherche, sinon avec une partie rapide. Deux essais simultanés sur la même recherche : le second trouve une version plus
+     * récente, recommence, et la voit appariée.
+     */
     private void pair(Matchmaking search) {
         Instant now = clock.instant();
         if (!search.searching(now)) {
@@ -179,16 +193,16 @@ public class MatchmakingService {
         PlayerIdentifier player = search.getPlayer().getId();
         opponents(search, now)
                 .filter(it -> !blocks.between(player, it.getPlayer().getId()))
-                .flatMap(other -> topic(search.getTopic() == null ? other.getTopic() : search.getTopic(), List.of(player, other.getPlayer().getId()))
+                .flatMap(other -> preparation.topic(search.getTopic() == null ? other.getTopic() : search.getTopic(), List.of(player, other.getPlayer().getId()))
                         .map(topic -> new Pairing(other, topic)).stream())
                 .findFirst()
-                .ifPresent(pairing -> {
+                .ifPresentOrElse(pairing -> {
                     Matchmaking other = pairing.other();
                     PlayerIdentifier opponent = other.getPlayer().getId();
                     RoomIdentifier room = rooms.open(pairing.topic().topicId(), RoomOrigin.MATCHMAKING, opponent, player, null);
                     matchmakings.save(other.match(player, pairing.topic(), room, now));
                     matchmakings.save(search.match(opponent, pairing.topic(), room, now));
-                });
+                }, () -> quickMatches.meet(search).ifPresent(it -> matchmakings.save(search.match(it.opponent(), it.topic(), it.room(), now))));
     }
 
     /** À portée d'Elo : sur le même sujet ou au hasard, et n'importe quelle recherche pour celle qui est au hasard. */
@@ -197,14 +211,6 @@ public class MatchmakingService {
         return search.getTopic() == null
                 ? matchmakings.findOthers(search.getPlayer(), search.getRating(), now).stream().filter(it -> Math.abs(it.getRating() - search.getRating()) <= gap)
                 : matchmakings.findOpponents(search.getTopic(), search.getPlayer(), search.getRating(), gap, now).stream();
-    }
-
-    /** Le sujet que ces joueurs joueront : celui qui est choisi, sinon un tiré au hasard ; rien s'ils ne peuvent pas y jouer ensemble. */
-    private Optional<PlayedTopic> topic(@Nullable Association<Topic, TopicIdentifier> chosen, List<PlayerIdentifier> humans) {
-        Optional<TopicIdentifier> topic = chosen == null
-                ? preparation.drawTopic(humans)
-                : Optional.of(chosen.getId()).filter(it -> preparation.playable(it, humans));
-        return topic.flatMap(topics::find).filter(Topic::published).map(PlayedTopic::of);
     }
 
     private record Pairing(Matchmaking other, PlayedTopic topic) {}

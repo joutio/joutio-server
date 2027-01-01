@@ -6759,6 +6759,132 @@
           }
         }
       }
+    },
+    "/api/me/quick-match": {
+      "put": {
+        "tags": [
+          "quick-match-controller"
+        ],
+        "operationId": "open",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenQuickMatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickMatchOpen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "quick-match-controller"
+        ],
+        "operationId": "close_1",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/me/quick-match/availability": {
+      "put": {
+        "tags": [
+          "quick-match-controller"
+        ],
+        "operationId": "become",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/quick-matches/{quickMatchId}/room": {
+      "post": {
+        "tags": [
+          "quick-match-controller"
+        ],
+        "operationId": "join",
+        "parameters": [
+          {
+            "name": "quickMatchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickMatchRoomOpened"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/screens/quick-matches/{quickMatchId}": {
+      "get": {
+        "tags": [
+          "quick-match-screen-controller"
+        ],
+        "operationId": "read_2",
+        "parameters": [
+          {
+            "name": "quickMatchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickMatchScreen"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9823,8 +9949,9 @@
           "challengesBadge",
           "incomingRematch",
           "moderationBadge",
-          "searchingUntil",
-          "unreadNotifications"
+          "quickMatch",
+          "unreadNotifications",
+          "waitingPlayers"
         ],
         "type": "object",
         "properties": {
@@ -9854,10 +9981,12 @@
               "$ref": "#/components/schemas/ShellScreenActiveGame"
             }
           },
-          "searchingUntil": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
+          "waitingPlayers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quickMatch": {
+            "$ref": "#/components/schemas/ShellScreenOwnQuickMatch"
           }
         }
       },
@@ -9871,7 +10000,8 @@
         "type": "object",
         "properties": {
           "gameId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "topic": {
             "$ref": "#/components/schemas/TopicItem"
@@ -9900,7 +10030,8 @@
         "type": "object",
         "properties": {
           "challengeId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "challenger": {
             "$ref": "#/components/schemas/PlayerCard"
@@ -11091,7 +11222,8 @@
         "type": "object",
         "properties": {
           "notificationId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "type": {
             "type": "string",
@@ -11101,6 +11233,7 @@
               "CHALLENGE_DECLINED",
               "CHALLENGE_ACCEPTED",
               "WIZZ",
+              "OPPONENT_WAITING",
               "QUESTION_REPORTED",
               "TOPIC_UNPUBLISHED",
               "TOPIC_MEMBER_ADDED",
@@ -11128,14 +11261,17 @@
             ]
           },
           "sourceId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "gameId": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "roomId": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "topicUnpublishReason": {
@@ -11338,10 +11474,12 @@
           },
           "opponentId": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "roomId": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
           }
         }
@@ -12902,6 +13040,7 @@
               "ACCOUNT",
               "CHALLENGES",
               "MATCHMAKINGS",
+              "QUICK_MATCHES",
               "ROOMS",
               "CHATS",
               "NOTIFICATIONS",
@@ -15395,8 +15534,8 @@
       },
       "SearchesScreen": {
         "required": [
-          "searches",
-          "topics"
+          "quickMatches",
+          "searches"
         ],
         "type": "object",
         "properties": {
@@ -15406,10 +15545,10 @@
               "$ref": "#/components/schemas/SearchesScreenSearchItem"
             }
           },
-          "topics": {
+          "quickMatches": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TopicItem"
+              "$ref": "#/components/schemas/SearchesScreenQuickMatchItem"
             }
           }
         }
@@ -15417,14 +15556,10 @@
       "SearchesScreenSearchItem": {
         "required": [
           "deadlineAt",
-          "duels",
           "matchmakingId",
-          "player",
-          "ratingToWin",
+          "seeker",
           "startedAt",
-          "title",
-          "topic",
-          "wins"
+          "topic"
         ],
         "type": "object",
         "properties": {
@@ -15432,6 +15567,102 @@
             "type": "string",
             "format": "uuid"
           },
+          "seeker": {
+            "$ref": "#/components/schemas/SeekerCard"
+          },
+          "topic": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicItem"
+              }
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SearchesSignal": {
+        "required": [
+          "waitingPlayers"
+        ],
+        "type": "object",
+        "properties": {
+          "waitingPlayers": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OpenQuickMatchRequest": {
+        "required": [
+          "topicId"
+        ],
+        "type": "object",
+        "properties": {
+          "topicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "QuickMatchOpen": {
+        "required": [
+          "quickMatchId"
+        ],
+        "type": "object",
+        "properties": {
+          "quickMatchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AvailabilityRequest": {
+        "required": [
+          "availability"
+        ],
+        "type": "object",
+        "properties": {
+          "availability": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "BUSY",
+              "AWAY"
+            ]
+          }
+        }
+      },
+      "QuickMatchRoomOpened": {
+        "required": [
+          "roomId"
+        ],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SeekerCard": {
+        "required": [
+          "duels",
+          "player",
+          "ratingToWin",
+          "title",
+          "wins"
+        ],
+        "type": "object",
+        "properties": {
           "player": {
             "$ref": "#/components/schemas/DuelPlayerCard"
           },
@@ -15440,14 +15671,6 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/EquippedTitleItem"
-              }
-            ]
-          },
-          "topic": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TopicItem"
               }
             ]
           },
@@ -15462,26 +15685,107 @@
           "ratingToWin": {
             "type": "integer",
             "format": "int32"
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deadlineAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },
-      "SearchesSignal": {
+      "ShellScreenOwnQuickMatch": {
         "required": [
-          "searchingUntil"
+          "availability",
+          "card",
+          "quickMatchId",
+          "topic"
         ],
         "type": "object",
         "properties": {
-          "searchingUntil": {
+          "card": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeekerCard"
+              }
+            ]
+          },
+          "quickMatchId": {
             "type": "string",
-            "format": "date-time",
+            "format": "uuid",
+            "nullable": true
+          },
+          "topic": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicItem"
+              }
+            ]
+          },
+          "availability": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "PRESENT",
+              "BUSY",
+              "AWAY"
+            ]
+          }
+        }
+      },
+      "SearchesScreenQuickMatchItem": {
+        "required": [
+          "quickMatchId",
+          "seeker",
+          "topic"
+        ],
+        "type": "object",
+        "properties": {
+          "quickMatchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seeker": {
+            "$ref": "#/components/schemas/SeekerCard"
+          },
+          "topic": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicItem"
+              }
+            ]
+          }
+        }
+      },
+      "QuickMatchScreen": {
+        "required": [
+          "opponent",
+          "quickMatchId",
+          "roomId",
+          "topic"
+        ],
+        "type": "object",
+        "properties": {
+          "quickMatchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "topic": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicItem"
+              }
+            ]
+          },
+          "opponent": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuelPlayerCard"
+              }
+            ]
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           }
         }

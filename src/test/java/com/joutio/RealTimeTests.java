@@ -24,9 +24,8 @@ import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.PremiumSource;
 import com.joutio.identity.valueobject.SuspensionReason;
 import com.joutio.identity.valueobject.TermsVersion;
-import com.joutio.matchmaking.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
-import com.joutio.matchmaking.service.MatchmakingService;
+import com.joutio.matchmaking.service.QuickMatchService;
 import com.joutio.matchmaking.service.RoomService;
 import com.joutio.media.Images;
 import com.joutio.media.MinioTestcontainersConfiguration;
@@ -135,7 +134,7 @@ class RealTimeTests {
     @Autowired QuestionService workshopQuestions;
     @Autowired TopicTeamService topicTeam;
     @Autowired RoomService rooms;
-    @Autowired MatchmakingService matchmakings;
+    @Autowired QuickMatchService quickMatches;
     @Autowired VisitService visits;
     @Autowired JdbcClient jdbc;
     @Autowired TransactionTemplate transactions;
@@ -212,21 +211,21 @@ class RealTimeTests {
     }
 
     @Test
-    void everyoneLearnsThatSomeoneSearchesAndThatNobodyDoesAnymore() throws Exception {
+    void everyoneLearnsHowManyPlayersWait() throws Exception {
         await().atMost(Duration.ofSeconds(3)).until(() -> players.find(ada).isPresent());
         jdbc.sql("update matchmaking set status = 'CANCELLED' where status = 'SEARCHING'").update();
+        jdbc.sql("update quick_match set ended_at = now() where ended_at is null").update();
         StompSession one = connect(ada);
         StompSession other = connect(bob);
         var searches = List.of(subscribe(one, "/topic/searches"), subscribe(other, "/topic/searches"));
 
-        MatchmakingIdentifier search = matchmakings.create(ada, null);
-        matchmakings.start(search, ada);
+        quickMatches.open(ada, null);
         for (var received : searches) {
-            assertThat(received.poll(3, TimeUnit.SECONDS).get("searchingUntil")).isNotNull();
+            assertThat(received.poll(3, TimeUnit.SECONDS)).containsEntry("waitingPlayers", 1);
         }
-        matchmakings.cancel(search, ada);
+        quickMatches.close(ada);
         for (var received : searches) {
-            assertThat(received.poll(3, TimeUnit.SECONDS)).containsEntry("searchingUntil", null);
+            assertThat(received.poll(3, TimeUnit.SECONDS)).containsEntry("waitingPlayers", 0);
         }
         one.disconnect();
         other.disconnect();

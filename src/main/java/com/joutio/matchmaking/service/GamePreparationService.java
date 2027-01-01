@@ -13,6 +13,7 @@ import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.progression.service.TopicMasteryService;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.aggregate.Question;
+import com.joutio.topic.aggregate.Topic;
 import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.service.QuestionService;
 import com.joutio.topic.service.TopicService;
@@ -28,6 +29,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
+import org.jmolecules.ddd.types.Association;
+import org.jspecify.annotations.Nullable;
 
 /** Réunit ce qu'il faut pour jouer : les Elo du moment, et sept questions écrites dans la langue des deux joueurs. */
 @Service
@@ -59,8 +62,16 @@ class GamePreparationService {
         return TopicRules.STANDARD.playable(questions.playable(topic, languages(humans)));
     }
 
+    /** Le sujet que ces joueurs joueront : celui qui est choisi, sinon un tiré au hasard ; rien s'ils ne peuvent pas y jouer ensemble. */
+    Optional<PlayedTopic> topic(@Nullable Association<Topic, TopicIdentifier> chosen, Collection<PlayerIdentifier> humans) {
+        Optional<TopicIdentifier> topic = chosen == null
+                ? drawTopic(humans)
+                : Optional.of(chosen.getId()).filter(it -> playable(it, humans));
+        return topic.flatMap(topics::find).filter(Topic::published).map(PlayedTopic::of);
+    }
+
     /** Un sujet au hasard parmi ceux que ces joueurs peuvent jouer ensemble. */
-    Optional<TopicIdentifier> drawTopic(Collection<PlayerIdentifier> humans) {
+    private Optional<TopicIdentifier> drawTopic(Collection<PlayerIdentifier> humans) {
         List<TopicIdentifier> published = new ArrayList<>(topics.published());
         Collections.shuffle(published);
         return published.stream().filter(it -> playable(it, humans)).findFirst();

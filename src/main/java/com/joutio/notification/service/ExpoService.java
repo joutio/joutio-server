@@ -155,6 +155,9 @@ class ExpoService {
         if (message.getType() == NotificationType.WIZZ) {
             return "Ton adversaire t'attend dans le salon.";
         }
+        if (message.getType() == NotificationType.OPPONENT_WAITING) {
+            return "Un adversaire t'attend. Reviens jouer !";
+        }
         if (message.getType() == NotificationType.CHAT_MESSAGE) {
             return "Ton adversaire t'a envoyé un message.";
         }

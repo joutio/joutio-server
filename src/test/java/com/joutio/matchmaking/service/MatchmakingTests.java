@@ -19,16 +19,20 @@ import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.PremiumSource;
 import com.joutio.identity.valueobject.SuspensionReason;
 import com.joutio.matchmaking.aggregate.Matchmaking;
+import com.joutio.matchmaking.aggregate.QuickMatch;
 import com.joutio.matchmaking.aggregate.Room;
 import com.joutio.matchmaking.identifier.ChallengeIdentifier;
 import com.joutio.matchmaking.identifier.MatchmakingIdentifier;
+import com.joutio.matchmaking.identifier.QuickMatchIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.valueobject.Availability;
 import com.joutio.matchmaking.valueobject.MatchmakingStatus;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
 import com.joutio.matchmaking.valueobject.RoomStatus;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
+import com.joutio.presence.event.VisitEvent.PlayerDisconnected;
 import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
 import com.joutio.presence.identifier.VisitIdentifier;
 import com.joutio.presence.service.VisitService;
@@ -66,6 +70,7 @@ class MatchmakingTests {
     @Autowired RoomService rooms;
     @Autowired ChallengeService challenges;
     @Autowired MatchmakingService matchmakings;
+    @Autowired QuickMatchService quickMatches;
     @Autowired AccountService accounts;
     @Autowired PlayerService players;
     @Autowired GameService games;
@@ -234,6 +239,7 @@ class MatchmakingTests {
     /** Une recherche au hasard voit celles des autres tests. */
     void nobodySearches() {
         jdbc.sql("update matchmaking set status = 'CANCELLED' where status = 'SEARCHING'").update();
+        jdbc.sql("update quick_match set ended_at = now() where ended_at is null").update();
     }
 
     @Test
@@ -294,7 +300,172 @@ class MatchmakingTests {
         assertThat(matchmakings.open(ada, 20)).extracting(Matchmaking::getId).containsExactly(first, second);
         assertThat(matchmakings.open(ada, 1)).extracting(Matchmaking::getId).containsExactly(first);
         nobodySearches();
-        assertThat(matchmakings.searchingUntil()).isEmpty();
+        assertThat(matchmakings.waiting()).isZero();
+    }
+
+    Matchmaking found(MatchmakingIdentifier id) {
+        return matchmakings.find(id).orElseThrow();
+    }
+
+    QuickMatch found(QuickMatchIdentifier id) {
+        return quickMatches.find(id).orElseThrow();
+    }
+
+    @Test
+    void twoQuickMatchesWaitToBeJoined() {
+        nobodySearches();
+        QuickMatchIdentifier one = quickMatches.open(ada, topic);
+        QuickMatchIdentifier other = quickMatches.open(bob, null);
+        assertThat(List.of(one, other)).allMatch(it -> found(it).open());
+        assertThat(quickMatches.joinable(ada, 20)).extracting(QuickMatch::getId).containsExactly(other);
+        assertThat(matchmakings.waiting()).isEqualTo(2);
+        RoomIdentifier room = quickMatches.join(other, ada);
+        assertThat(room(room).players()).containsExactlyInAnyOrder(ada, bob);
+        assertThat(found(other).getRoom().pointsTo(room)).isTrue();
+        assertThat(found(other).getTopic()).isNotNull();
+        assertThat(quickMatches.join(other, ada)).isEqualTo(room);
+        refused(() -> quickMatches.join(other, player()), 409, "quickMatch:alreadyJoined");
+        assertThat(found(one).open()).isFalse();
+        assertThat(quickMatches.of(ada)).isEmpty();
+        assertThat(matchmakings.waiting()).isZero();
+    }
+
+    @Test
+    void aQuickMatchThatIsNotOursToJoinIsRefused() {
+        nobodySearches();
+        QuickMatchIdentifier quickMatch = quickMatches.open(ada, topic);
+        refused(() -> quickMatches.join(quickMatch, ada), 400, "quickMatch:own");
+        PlayerIdentifier blocked = player();
+        forbid(ada, blocked);
+        refused(() -> quickMatches.join(quickMatch, blocked), 404, "quickMatch:notFound");
+        assertThat(quickMatches.joinable(blocked, 20)).isEmpty();
+        quickMatches.close(ada);
+        refused(() -> quickMatches.join(quickMatch, bob), 409, "quickMatch:unavailable");
+    }
+
+    @Test
+    void aSearchMeetsAQuickMatchOnItsTopicOrAtRandom() {
+        nobodySearches();
+        QuickMatchIdentifier elsewhere = quickMatches.open(ada, topic(7));
+        QuickMatchIdentifier random = quickMatches.open(bob, null);
+        MatchmakingIdentifier search = searching(player(), topic);
+        assertThat(found(elsewhere).open()).isTrue();
+        assertThat(found(search).getOpponent().pointsTo(bob)).isTrue();
+        assertThat(found(random).getTopic().pointsTo(topic)).isTrue();
+        assertThat(found(random).getRoom()).isEqualTo(found(search).getRoom());
+    }
+
+    @Test
+    void aSearchOutOfRatingRangeDoesNotMeetAQuickMatch() {
+        nobodySearches();
+        rate(ada, 1900);
+        quickMatches.open(ada, topic);
+        assertThat(found(searching(bob, topic)).getStatus()).isEqualTo(MatchmakingStatus.SEARCHING);
+    }
+
+    @Test
+    void aQuickMatchChangesTopicWithoutOpeningAgain() {
+        nobodySearches();
+        QuickMatchIdentifier quickMatch = quickMatches.open(ada, topic);
+        assertThat(quickMatches.open(ada, null)).isEqualTo(quickMatch);
+        assertThat(found(quickMatch).getTopic()).isNull();
+        TopicIdentifier other = topic(7);
+        assertThat(quickMatches.open(ada, other)).isEqualTo(quickMatch);
+        assertThat(found(quickMatch).getTopic().pointsTo(other)).isTrue();
+    }
+
+    @Test
+    void aBusyPlayerIsNeitherShownNorMatchedUntilFree() {
+        nobodySearches();
+        QuickMatchIdentifier quickMatch = quickMatches.open(ada, topic);
+        quickMatches.become(ada, Availability.BUSY);
+        assertThat(quickMatches.joinable(bob, 20)).isEmpty();
+        assertThat(matchmakings.waiting()).isZero();
+        refused(() -> quickMatches.join(quickMatch, bob), 409, "quickMatch:unavailable");
+        quickMatches.become(bob, Availability.PRESENT);
+        MatchmakingIdentifier search = searching(bob, topic);
+        assertThat(found(search).getStatus()).isEqualTo(MatchmakingStatus.SEARCHING);
+        assertThat(found(quickMatch).getAnswerBefore()).isNull();
+        rate(ada, 1210);
+        quickMatches.become(ada, Availability.PRESENT);
+        assertThat(found(quickMatch).getRating()).isEqualTo(1210);
+        rate(ada, 1200);
+    }
+
+    @Test
+    void anAbsentPlayerIsCalledOnceAndMeetsTheSearchOnReturning() {
+        nobodySearches();
+        QuickMatchIdentifier quickMatch = quickMatches.open(ada, null);
+        quickMatches.become(ada, Availability.AWAY);
+        assertThat(quickMatches.joinable(bob, 20)).isEmpty();
+        MatchmakingIdentifier search = searching(bob, topic);
+        Instant answerBefore = found(quickMatch).getAnswerBefore();
+        assertThat(answerBefore).isNotNull();
+        searching(player(), topic(7));
+        assertThat(found(quickMatch).getAnswerBefore()).isEqualTo(answerBefore);
+        quickMatches.become(ada, Availability.PRESENT);
+        assertThat(found(quickMatch).getAnswerBefore()).isNull();
+        matchmakings.advance(search);
+        assertThat(found(search).getOpponent().pointsTo(ada)).isTrue();
+    }
+
+    @Test
+    void aCallWithoutAnswerClosesTheQuickMatch() {
+        nobodySearches();
+        QuickMatchIdentifier called = quickMatches.open(ada, topic);
+        quickMatches.become(ada, Availability.AWAY);
+        QuickMatchIdentifier forgotten = quickMatches.open(player(), topic(7));
+        quickMatches.become(found(forgotten).getPlayer().getId(), Availability.AWAY);
+        quickMatches.open(bob, topic);
+        assertThat(found(called).getAnswerBefore()).isNotNull();
+        jdbc.sql("update quick_match set answer_before = now() - interval '1 second' where id = ?").param(called.id()).update();
+        events.publishEvent(MinuteHasPassed.of(LocalDateTime.now()));
+        assertThat(found(called).open()).isFalse();
+        assertThat(found(forgotten).open()).isTrue();
+    }
+
+    @Test
+    void searchingClosesTheQuickMatchAndLeavingTheAppKeepsIt() {
+        nobodySearches();
+        QuickMatchIdentifier quickMatch = quickMatches.open(ada, topic);
+        searching(ada, topic);
+        assertThat(found(quickMatch).open()).isFalse();
+        QuickMatchIdentifier kept = quickMatches.open(bob, topic(7));
+        doReturn(false).when(presence).online(bob);
+        quickMatches.on(new PlayerDisconnected(new VisitIdentifier(UUID.randomUUID()), bob));
+        await().atMost(Duration.ofSeconds(3)).until(() -> found(kept).getAvailability() == Availability.AWAY);
+        assertThat(found(kept).open()).isTrue();
+    }
+
+    @Test
+    void aPlayerOpeningOnTwoDevicesAtOnceHasOneQuickMatch() {
+        for (int i = 0; i < 10; i++) {
+            List<QuickMatchIdentifier> both = Stream.of(1, 2).map(it -> CompletableFuture.supplyAsync(() -> quickMatches.open(ada, topic))).toList()
+                    .stream().map(CompletableFuture::join).toList();
+            assertThat(both.getFirst()).isEqualTo(both.getLast());
+            quickMatches.close(ada);
+            quickMatches.close(ada);
+            assertThat(found(both.getFirst()).open()).isFalse();
+        }
+    }
+
+    @Test
+    void twoPlayersJoiningEachOtherShareOneRoom() {
+        nobodySearches();
+        for (int i = 0; i < 10; i++) {
+            QuickMatchIdentifier adas = quickMatches.open(ada, topic);
+            QuickMatchIdentifier bobs = quickMatches.open(bob, topic);
+            List<Object> answers = Stream.<java.util.function.Supplier<RoomIdentifier>>of(() -> quickMatches.join(bobs, ada), () -> quickMatches.join(adas, bob))
+                    .map(it -> CompletableFuture.supplyAsync(() -> {
+                        try {
+                            return (Object) it.get();
+                        } catch (Problem refusal) {
+                            return refusal.getBody().getType().toString();
+                        }
+                    })).toList().stream().map(CompletableFuture::join).toList();
+            assertThat(answers).filteredOn(RoomIdentifier.class::isInstance).hasSize(1);
+            assertThat(answers).contains("urn:joutio:quickMatch:unavailable");
+        }
     }
 
     @Test
@@ -326,7 +497,7 @@ class MatchmakingTests {
     }
 
     void rate(PlayerIdentifier player, int rating) {
-        jdbc.sql("insert into player_rating (id, player, rating, peak_rating, rated_games, version) values (?, ?, ?, ?, 0, 0)")
+        jdbc.sql("insert into player_rating (id, player, rating, peak_rating, rated_games, version) values (?, ?, ?, ?, 0, 0) on conflict (player) do update set rating = excluded.rating")
                 .params(UUID.randomUUID(), player.id(), rating, rating).update();
     }
 

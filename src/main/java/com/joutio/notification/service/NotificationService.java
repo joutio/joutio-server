@@ -24,6 +24,9 @@ import com.joutio.matchmaking.event.ChallengeEvent.ChallengeDeclined;
 import com.joutio.matchmaking.event.ChallengeEvent.ChallengeExpired;
 import com.joutio.matchmaking.event.ChallengeEvent.ChallengeIssued;
 import com.joutio.matchmaking.event.ChallengeEvent.ChallengeReminded;
+import com.joutio.matchmaking.event.QuickMatchEvent.QuickMatchAvailabilityChanged;
+import com.joutio.matchmaking.event.QuickMatchEvent.QuickMatchCalled;
+import com.joutio.matchmaking.event.QuickMatchEvent.QuickMatchClosed;
 import com.joutio.matchmaking.event.RoomEvent.RoomCancelled;
 import com.joutio.matchmaking.event.RoomEvent.RoomCompleted;
 import com.joutio.matchmaking.event.RoomEvent.RoomEntered;
@@ -33,7 +36,9 @@ import com.joutio.matchmaking.event.RoomEvent.RoomReminded;
 import com.joutio.matchmaking.identifier.ChallengeIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.matchmaking.service.ChallengeService;
+import com.joutio.matchmaking.service.QuickMatchService;
 import com.joutio.matchmaking.service.RoomService;
+import com.joutio.matchmaking.valueobject.Availability;
 import com.joutio.moderation.event.QuestionReportEvent.QuestionReported;
 import com.joutio.notification.aggregate.Notification;
 import com.joutio.notification.identifier.NotificationIdentifier;
@@ -75,6 +80,7 @@ public class NotificationService {
     private final TopicService topics;
     private final ChallengeService challenges;
     private final RoomService rooms;
+    private final QuickMatchService quickMatches;
     private final GameResultService results;
     private final ChatService chats;
     private final AccountService accounts;
@@ -179,6 +185,30 @@ public class NotificationService {
             replace(by(draft(event.called(), NotificationType.WIZZ, event.room().id(), event.calledAt()), event.caller())
                     .until(event.expiresAt()), false);
         }
+    }
+
+    /** Rien si le joueur absent est revenu entre-temps. */
+    @ApplicationModuleListener
+    void on(QuickMatchCalled event) {
+        boolean awaited = quickMatches.find(event.quickMatch()).filter(it -> it.open() && it.getAnswerBefore() != null).isPresent();
+        if (awaited) {
+            Notification call = by(draft(event.player(), NotificationType.OPPONENT_WAITING, event.quickMatch().id(), event.calledAt()), event.caller())
+                    .until(event.answerBefore());
+            write(event.topic() == null ? call : call.about(event.topic()), false);
+        }
+    }
+
+    /** Il est revenu : l'appel a servi. */
+    @ApplicationModuleListener
+    void on(QuickMatchAvailabilityChanged event) {
+        if (event.availability() != Availability.AWAY) {
+            withdraw(NotificationType.OPPONENT_WAITING, event.quickMatch().id());
+        }
+    }
+
+    @ApplicationModuleListener
+    void on(QuickMatchClosed event) {
+        withdraw(NotificationType.OPPONENT_WAITING, event.quickMatch().id());
     }
 
     @ApplicationModuleListener

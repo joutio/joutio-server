@@ -1,7 +1,4 @@
 package com.joutio.screen.view;
 
-import java.time.Instant;
-import org.jspecify.annotations.Nullable;
-
-/** Poussé à tous quand une recherche commence ou se termine : jusqu'à quand quelqu'un cherche, {@code null} si personne. */
-public record SearchesSignal(@Nullable Instant searchingUntil) {}
+/** Poussé à tous quand un joueur commence ou cesse d'attendre un adversaire : combien peuvent être choisis, le lecteur compris. */
+public record SearchesSignal(int waitingPlayers) {}

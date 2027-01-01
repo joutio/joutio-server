@@ -46,12 +46,12 @@ public interface Matchmakings extends Repository<Matchmaking, MatchmakingIdentif
             """)
     List<Matchmaking> findOthers(Association<Player, PlayerIdentifier> player, int rating, Instant now);
 
-    /** La dernière échéance des recherches en cours ; vide si personne ne cherche. */
+    /** Combien de joueurs cherchent. */
     @Query("""
-            select max(m.deadlineAt) from Matchmaking m
+            select count(distinct m.player) from Matchmaking m
             where m.status = com.joutio.matchmaking.valueobject.MatchmakingStatus.SEARCHING and m.deadlineAt > :now
             """)
-    Optional<Instant> findLastDeadline(Instant now);
+    int countSearching(Instant now);
 
     @Modifying
     @Query("delete from Matchmaking m where m.endedAt < :limit")

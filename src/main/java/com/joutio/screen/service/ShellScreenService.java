@@ -3,8 +3,10 @@ package com.joutio.screen.service;
 import com.joutio.game.aggregate.Game;
 import com.joutio.game.service.GameService;
 import com.joutio.matchmaking.aggregate.Challenge;
+import com.joutio.matchmaking.aggregate.QuickMatch;
 import com.joutio.matchmaking.service.ChallengeService;
 import com.joutio.matchmaking.service.MatchmakingService;
+import com.joutio.matchmaking.service.QuickMatchService;
 import com.joutio.matchmaking.service.RoomService;
 import com.joutio.moderation.service.QuestionReportService;
 import com.joutio.notification.service.NotificationService;
@@ -12,6 +14,7 @@ import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
 import com.joutio.screen.view.PlayerCard;
+import com.joutio.screen.view.SeekerCard;
 import com.joutio.screen.view.ShellScreen;
 import com.joutio.screen.view.TopicItem;
 import com.joutio.shared.valueobject.Language;
@@ -41,9 +44,11 @@ public class ShellScreenService {
     private final ChallengeService challenges;
     private final RoomService rooms;
     private final MatchmakingService matchmakings;
+    private final QuickMatchService quickMatches;
     private final GameService games;
     private final PlayerService players;
     private final PlayerCardService cards;
+    private final SeekerCardService seekers;
     private final TopicItemService topics;
     private final TopicService memberships;
     private final QuestionService questions;
@@ -74,7 +79,18 @@ public class ShellScreenService {
                                 game.getBot() != null ? null : others.get(opponent(game, me)),
                                 game.getCreatedAt()))
                         .toList(),
-                matchmakings.searchingUntil().orElse(null));
+                matchmakings.waiting(),
+                quickMatch(me, language));
+    }
+
+    private ShellScreen.OwnQuickMatch quickMatch(PlayerIdentifier me, Language language) {
+        SeekerCard card = seekers.own(me, language).orElse(null);
+        QuickMatch open = quickMatches.of(me).orElse(null);
+        if (open == null) {
+            return new ShellScreen.OwnQuickMatch(card, null, null, null);
+        }
+        TopicItem topic = open.getTopic() == null ? null : topics.byId(List.of(open.getTopic().getId()), language).get(open.getTopic().getId());
+        return new ShellScreen.OwnQuickMatch(card, open.getId(), topic, open.getAvailability());
     }
 
     /** La somme des « À traiter » de l'atelier ; rien n'est compté pour qui ne gère aucun sujet. */

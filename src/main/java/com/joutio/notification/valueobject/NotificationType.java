@@ -2,7 +2,7 @@ package com.joutio.notification.valueobject;
 
 /** Ce qu'annonce une notification ; sa catégorie de préférence en découle. */
 public enum NotificationType {
-    FOLLOW, CHALLENGE_RECEIVED, CHALLENGE_DECLINED, CHALLENGE_ACCEPTED, WIZZ, QUESTION_REPORTED, TOPIC_UNPUBLISHED, TOPIC_MEMBER_ADDED, ACCOUNT_SUSPENDED, CHAT_MESSAGE,
+    FOLLOW, CHALLENGE_RECEIVED, CHALLENGE_DECLINED, CHALLENGE_ACCEPTED, WIZZ, OPPONENT_WAITING, QUESTION_REPORTED, TOPIC_UNPUBLISHED, TOPIC_MEMBER_ADDED, ACCOUNT_SUSPENDED, CHAT_MESSAGE,
     /** Au staff. */
     PLAYER_REPORTED, CONTENT_NOTICE_RECEIVED, PLAYER_REGISTERED;
 
@@ -11,7 +11,7 @@ public enum NotificationType {
         return switch (this) {
             case FOLLOW -> NotificationCategory.FOLLOW;
             case CHALLENGE_RECEIVED -> rematch ? NotificationCategory.REMATCH : NotificationCategory.ROOM;
-            case CHALLENGE_DECLINED, CHALLENGE_ACCEPTED, WIZZ -> NotificationCategory.ROOM;
+            case CHALLENGE_DECLINED, CHALLENGE_ACCEPTED, WIZZ, OPPONENT_WAITING -> NotificationCategory.ROOM;
             case CHAT_MESSAGE -> NotificationCategory.MESSAGE;
             case QUESTION_REPORTED, TOPIC_UNPUBLISHED, TOPIC_MEMBER_ADDED -> NotificationCategory.QUESTION;
             case ACCOUNT_SUSPENDED, PLAYER_REPORTED, CONTENT_NOTICE_RECEIVED, PLAYER_REGISTERED -> NotificationCategory.ACCOUNT;
@@ -30,6 +30,6 @@ public enum NotificationType {
 
     /** Part aussi sur le téléphone. */
     public boolean pushed() {
-        return this == CHALLENGE_RECEIVED || this == WIZZ || this == TOPIC_MEMBER_ADDED || this == CHAT_MESSAGE || this == PLAYER_REGISTERED;
+        return this == CHALLENGE_RECEIVED || this == WIZZ || this == OPPONENT_WAITING || this == TOPIC_MEMBER_ADDED || this == CHAT_MESSAGE || this == PLAYER_REGISTERED;
     }
 }

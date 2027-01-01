@@ -22,7 +22,11 @@ import com.joutio.matchmaking.event.RoomEvent.RoomCompleted;
 import com.joutio.matchmaking.event.RoomEvent.RoomEntered;
 import com.joutio.matchmaking.event.RoomEvent.RoomExpired;
 import com.joutio.matchmaking.event.RoomEvent.RoomFailed;
+import com.joutio.matchmaking.event.QuickMatchEvent.QuickMatchCalled;
 import com.joutio.matchmaking.event.RoomEvent.RoomReminded;
+import com.joutio.matchmaking.identifier.QuickMatchIdentifier;
+import com.joutio.matchmaking.service.QuickMatchService;
+import com.joutio.matchmaking.valueobject.Availability;
 import com.joutio.matchmaking.identifier.ChallengeIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.matchmaking.service.ChallengeService;
@@ -82,6 +86,7 @@ class NotificationServiceTests {
     @Autowired PushDeviceService devices;
     @Autowired ChallengeService challenges;
     @Autowired RoomService rooms;
+    @Autowired QuickMatchService quickMatches;
     @Autowired FollowService follows;
     @Autowired AccountService accounts;
     @Autowired PlayerService players;
@@ -237,6 +242,31 @@ class NotificationServiceTests {
         publish(new RoomReminded(room, List.of(ada, bob), ada, bob, topic, first.getExpiresAt(), Instant.now().plusSeconds(20)));
 
         assertThat(ofType(bob, NotificationType.WIZZ).getId()).isNotEqualTo(first.getId());
+    }
+
+    @Test
+    void anAbsentPlayerLearnsThatAnOpponentWaitsUntilTheyReturn() {
+        QuickMatchIdentifier quickMatch = quickMatches.open(bob, topic);
+        quickMatches.become(bob, Availability.AWAY);
+        awaitReactions();
+        Instant answerBefore = Instant.now().plusSeconds(300).truncatedTo(ChronoUnit.MICROS);
+        QuickMatchCalled call = new QuickMatchCalled(quickMatch, bob, ada, topic, Instant.now(), answerBefore);
+        publish(call);
+        assertThat(inbox(bob)).isEmpty();
+
+        jdbc.sql("update quick_match set answer_before = now() + interval '5 minutes' where id = ?").param(quickMatch.id()).update();
+        publish(call);
+        Notification waiting = only(bob);
+        assertThat(waiting.getType()).isEqualTo(NotificationType.OPPONENT_WAITING);
+        assertThat(waiting.pushed()).isTrue();
+        assertThat(waiting.getActor().getId()).isEqualTo(ada);
+        assertThat(waiting.getTopic().getId()).isEqualTo(topic);
+        assertThat(waiting.getExpiresAt()).isEqualTo(answerBefore);
+
+        quickMatches.become(bob, Availability.PRESENT);
+        awaitReactions();
+        assertThat(inbox(bob)).isEmpty();
+        quickMatches.close(bob);
     }
 
     @Test

@@ -25,6 +25,7 @@ import com.joutio.identity.event.AccountEvent.SocialProviderLinked;
 import com.joutio.identity.service.AccountService;
 import com.joutio.matchmaking.event.ChallengeEvent;
 import com.joutio.matchmaking.event.MatchmakingEvent;
+import com.joutio.matchmaking.event.QuickMatchEvent;
 import com.joutio.matchmaking.event.RoomEvent;
 import com.joutio.matchmaking.service.MatchmakingService;
 import com.joutio.media.event.MediaEvent;
@@ -238,10 +239,15 @@ class FeedService {
         signal(event.player(), Type.MATCHMAKINGS, event.matchmaking().id());
     }
 
-    /** Tous le savent : l'éclair s'allume ou s'éteint, et la liste de ceux qui cherchent se relit. */
-    @TransactionalEventListener(MatchmakingEvent.class)
+    @TransactionalEventListener
+    void on(QuickMatchEvent event) {
+        signal(event.player(), Type.QUICK_MATCHES, event.quickMatch().id());
+    }
+
+    /** Tous le savent : la pastille de l'éclair, et la liste de ceux qui attendent un adversaire se relit. */
+    @TransactionalEventListener({MatchmakingEvent.class, QuickMatchEvent.class})
     void onSearches() {
-        broadcasts.send(BroadcastQueue.SEARCHES, new SearchesSignal(matchmakings.searchingUntil().orElse(null)));
+        broadcasts.send(BroadcastQueue.SEARCHES, new SearchesSignal(matchmakings.waiting()));
     }
 
     @TransactionalEventListener

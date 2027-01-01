@@ -1,3 +1,9 @@
+## [0.16.0](https://github.com/joutio/joutio-server/compare/v0.15.0...v0.16.0) (2027-01-01)
+
+### Features
+
+* **matchmaking:** let a player open a quick match and call the absent ones back ([4772998](https://github.com/joutio/joutio-server/commit/47729983a5d4d347320508410209964fff003938))
+
 ## [0.15.0](https://github.com/joutio/joutio-server/compare/v0.14.0...v0.15.0) (2027-01-01)
 
 ### Features

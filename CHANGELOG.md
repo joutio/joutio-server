@@ -1,3 +1,9 @@
+## [0.14.0](https://github.com/joutio/joutio-server/compare/v0.13.0...v0.14.0) (2027-01-01)
+
+### Features
+
+* **social:** list every followed and following player at once ([21af546](https://github.com/joutio/joutio-server/commit/21af546586ab5c5a9712ddff96d9e4f1e35802f5))
+
 ## [0.13.0](https://github.com/joutio/joutio-server/compare/v0.12.0...v0.13.0) (2027-01-01)
 
 ### Features

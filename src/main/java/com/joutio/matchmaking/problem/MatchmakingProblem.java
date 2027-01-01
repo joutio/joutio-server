@@ -23,4 +23,25 @@ public abstract sealed class MatchmakingProblem extends Problem {
             super(HttpStatus.BAD_REQUEST, "urn:joutio:matchmaking:playerNotInMatchmaking", "Cette recherche est celle d'un autre joueur");
         }
     }
+
+    public static final class OwnMatchmaking extends MatchmakingProblem {
+
+        public OwnMatchmaking() {
+            super(HttpStatus.BAD_REQUEST, "urn:joutio:matchmaking:own", "Un joueur ne peut pas choisir sa propre recherche");
+        }
+    }
+
+    public static final class OpponentAlreadyFound extends MatchmakingProblem {
+
+        public OpponentAlreadyFound() {
+            super(HttpStatus.CONFLICT, "urn:joutio:matchmaking:opponentAlreadyFound", "Ce joueur a déjà trouvé un adversaire");
+        }
+    }
+
+    public static final class MatchmakingEnded extends MatchmakingProblem {
+
+        public MatchmakingEnded() {
+            super(HttpStatus.CONFLICT, "urn:joutio:matchmaking:ended", "Ce joueur ne cherche plus d'adversaire");
+        }
+    }
 }

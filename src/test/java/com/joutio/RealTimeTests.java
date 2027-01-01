@@ -1,5 +1,7 @@
 package com.joutio;
 
+import com.joutio.collection.service.LoadoutService;
+import com.joutio.collection.valueobject.Avatar;
 import static com.joutio.topic.TopicFixtures.draft;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -7,11 +9,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
-import com.joutio.progression.valueobject.BadgeTier;
-import com.joutio.progression.valueobject.BadgeLevel;
-import com.joutio.progression.valueobject.Badge;
-import com.joutio.progression.identifier.EarnedBadgeIdentifier;
-import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
+import com.joutio.collection.valueobject.AvatarStyle;
 import com.joutio.game.GameFixtures;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.game.service.GameResultService;
@@ -26,55 +24,57 @@ import com.joutio.identity.valueobject.Email;
 import com.joutio.identity.valueobject.PremiumSource;
 import com.joutio.identity.valueobject.SuspensionReason;
 import com.joutio.identity.valueobject.TermsVersion;
+import com.joutio.matchmaking.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.service.MatchmakingService;
+import com.joutio.matchmaking.service.RoomService;
 import com.joutio.media.Images;
 import com.joutio.media.MinioTestcontainersConfiguration;
 import com.joutio.media.service.MediaInventoryService;
 import com.joutio.media.service.MediaService;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.services.s3.S3Client;
+import com.joutio.moderation.identifier.ContentNoticeIdentifier;
 import com.joutio.moderation.service.ContentNoticeService;
 import com.joutio.moderation.service.PlayerReportService;
-import com.joutio.moderation.identifier.ContentNoticeIdentifier;
 import com.joutio.moderation.valueobject.NoticeCategory;
 import com.joutio.moderation.valueobject.NoticeDecision;
 import com.joutio.moderation.valueobject.NotifierQuality;
 import com.joutio.moderation.valueobject.PlayerReportReason;
 import com.joutio.notification.service.NotificationPreferencesService;
 import com.joutio.notification.valueobject.NotificationCategory;
-import com.joutio.matchmaking.service.RoomService;
 import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.collection.service.LoadoutService;
-import com.joutio.collection.valueobject.Avatar;
-import com.joutio.collection.valueobject.AvatarStyle;
-import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.player.service.BlockService;
 import com.joutio.player.service.FollowService;
 import com.joutio.player.service.PlayerService;
 import com.joutio.player.valueobject.Pseudonym;
-import com.joutio.topic.identifier.TopicIdentifier;
-import com.joutio.topic.service.TopicFollowService;
-import com.joutio.topic.service.TopicService;
+import com.joutio.presence.service.VisitService;
+import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
+import com.joutio.progression.identifier.EarnedBadgeIdentifier;
+import com.joutio.progression.valueobject.Badge;
+import com.joutio.progression.valueobject.BadgeLevel;
+import com.joutio.progression.valueobject.BadgeTier;
+import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.event.QuestionEvent.QuestionDifficultyUpdated;
 import com.joutio.topic.identifier.QuestionIdentifier;
+import com.joutio.topic.identifier.TopicIdentifier;
+import com.joutio.topic.identifier.TopicIdentifier;
 import com.joutio.topic.service.QuestionService;
-import com.joutio.topic.valueobject.Choice;
-import com.joutio.topic.valueobject.Wording;
+import com.joutio.topic.service.TopicFollowService;
+import com.joutio.topic.service.TopicService;
 import com.joutio.topic.service.TopicTeamService;
+import com.joutio.topic.valueobject.Choice;
 import com.joutio.topic.valueobject.TeamRole;
 import com.joutio.topic.valueobject.TopicCategory;
 import com.joutio.topic.valueobject.TopicName;
-import com.joutio.shared.valueobject.Language;
-import com.joutio.presence.service.VisitService;
-import java.lang.reflect.Type;
+import com.joutio.topic.valueobject.Wording;
 import java.awt.Color;
+import java.lang.reflect.Type;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -95,13 +95,13 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.concurrent.SimpleAsyncTaskScheduler;
 import org.springframework.messaging.converter.JacksonJsonMessageConverter;
 import org.springframework.messaging.simp.stomp.ConnectionLostException;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.scheduling.concurrent.SimpleAsyncTaskScheduler;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -110,6 +110,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
 
 /** Le temps réel vu d'un client STOMP, comme le web et le mobile. */
 @Import({TestcontainersConfiguration.class, MinioTestcontainersConfiguration.class})
@@ -133,6 +135,7 @@ class RealTimeTests {
     @Autowired QuestionService workshopQuestions;
     @Autowired TopicTeamService topicTeam;
     @Autowired RoomService rooms;
+    @Autowired MatchmakingService matchmakings;
     @Autowired VisitService visits;
     @Autowired JdbcClient jdbc;
     @Autowired TransactionTemplate transactions;
@@ -166,10 +169,14 @@ class RealTimeTests {
 
     /** Ce que reçoit cet appareil sur une de ses files, une fois l'abonnement connu du serveur. */
     BlockingQueue<Map<String, Object>> listen(StompSession device, PlayerIdentifier player, String queue) {
+        return subscribe(device, "/user/queue/" + queue);
+    }
+
+    BlockingQueue<Map<String, Object>> subscribe(StompSession device, String destination) {
         BlockingQueue<Map<String, Object>> received = new LinkedBlockingQueue<>();
         StompHeaders subscription = new StompHeaders();
-        subscription.setDestination("/user/queue/" + queue);
-        subscription.setReceipt("listening-" + queue);
+        subscription.setDestination(destination);
+        subscription.setReceipt("listening-" + destination);
         var listening = new CompletableFuture<Void>();
         device.subscribe(subscription, new StompFrameHandler() {
             @Override
@@ -202,6 +209,27 @@ class RealTimeTests {
         blocks.unblock(ada, bob);
         assertThat(feed.poll(3, TimeUnit.SECONDS)).containsEntry("type", "BLOCKS");
         device.disconnect();
+    }
+
+    @Test
+    void everyoneLearnsThatSomeoneSearchesAndThatNobodyDoesAnymore() throws Exception {
+        await().atMost(Duration.ofSeconds(3)).until(() -> players.find(ada).isPresent());
+        jdbc.sql("update matchmaking set status = 'CANCELLED' where status = 'SEARCHING'").update();
+        StompSession one = connect(ada);
+        StompSession other = connect(bob);
+        var searches = List.of(subscribe(one, "/topic/searches"), subscribe(other, "/topic/searches"));
+
+        MatchmakingIdentifier search = matchmakings.create(ada, null);
+        matchmakings.start(search, ada);
+        for (var received : searches) {
+            assertThat(received.poll(3, TimeUnit.SECONDS).get("searchingUntil")).isNotNull();
+        }
+        matchmakings.cancel(search, ada);
+        for (var received : searches) {
+            assertThat(received.poll(3, TimeUnit.SECONDS)).containsEntry("searchingUntil", null);
+        }
+        one.disconnect();
+        other.disconnect();
     }
 
     @Test

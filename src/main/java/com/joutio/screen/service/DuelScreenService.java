@@ -16,13 +16,9 @@ import com.joutio.presence.valueobject.PlayerQueue;
 import com.joutio.player.aggregate.Player;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.PlayerService;
-import com.joutio.collection.aggregate.Loadout;
-import com.joutio.collection.service.LoadoutService;
-import com.joutio.collection.valueobject.WornTitle;
 import com.joutio.screen.view.DuelPlayerCard;
 import com.joutio.screen.view.DuelScreen;
 import com.joutio.screen.view.DuelState;
-import com.joutio.screen.view.EquippedTitleItem;
 import com.joutio.screen.view.TopicItem;
 import com.joutio.shared.valueobject.Language;
 import java.time.Instant;
@@ -30,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.jmolecules.ddd.annotation.Service;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.annotation.Propagation;
@@ -48,9 +43,7 @@ public class DuelScreenService {
     private final PlayerQueueService messages;
     private final GameService games;
     private final PlayerService players;
-    private final TopicItemService topics;
     private final DuelPlayerService duelPlayers;
-    private final LoadoutService loadouts;
     private final VisitService visits;
 
     /** L'arène, lue par HTTP à son ouverture et à la reprise ; ensuite seul son état est poussé. */
@@ -63,14 +56,8 @@ public class DuelScreenService {
         Language language = languageOf(me);
         List<String> images = game.getRounds().stream().map(Round::getImageUrl).filter(Objects::nonNull).toList();
         return new DuelScreen(game.getId(), TopicItem.of(game.playedTopic(), language),
-                cards.get(me), cards.get(opponent), title(me, language), title(opponent, language), game.getBot(), images,
+                cards.get(me), cards.get(opponent), duelPlayers.title(me, language), duelPlayers.title(opponent, language), game.getBot(), images,
                 state(game, me, language));
-    }
-
-    /** Le titre porté, dans la langue du lecteur ; son sujet manque s'il n'existe plus. */
-    private @Nullable EquippedTitleItem title(PlayerIdentifier player, Language language) {
-        WornTitle worn = loadouts.find(player).flatMap(Loadout::title).orElse(null);
-        return topics.of(List.of(), worn, language).equipped(worn);
     }
 
     @Async

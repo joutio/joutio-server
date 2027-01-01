@@ -7,6 +7,9 @@ import com.joutio.matchmaking.event.MatchmakingEvent.MatchmakingMatched;
 import com.joutio.matchmaking.event.MatchmakingEvent.MatchmakingSearchStarted;
 import com.joutio.matchmaking.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
+import com.joutio.matchmaking.problem.MatchmakingProblem.MatchmakingEnded;
+import com.joutio.matchmaking.problem.MatchmakingProblem.OpponentAlreadyFound;
+import com.joutio.matchmaking.problem.MatchmakingProblem.OwnMatchmaking;
 import com.joutio.matchmaking.valueobject.MatchmakingRules;
 import com.joutio.matchmaking.valueobject.MatchmakingStatus;
 import com.joutio.player.aggregate.Player;
@@ -18,17 +21,17 @@ import com.joutio.topic.valueobject.TopicCategory;
 import com.joutio.topic.valueobject.TopicName;
 import com.joutio.topic.valueobject.TopicTitle;
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.*;
 import lombok.Getter;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jmolecules.ddd.types.Association;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.AbstractAggregateRoot;
 
-import java.time.Instant;
-import java.util.*;
-
 /**
- * Un joueur cherche un adversaire sur un sujet, pendant une minute. La recherche est créée en préparation, puis démarrée
+ * Un joueur cherche un adversaire, pendant une minute, sur un sujet ou au hasard : le sujet est alors tiré avec l'adversaire. La recherche est créée en préparation, puis démarrée
  * par son écran une fois affiché : avant cela, elle n'a ni échéance ni adversaire possible.
  */
 @Getter
@@ -36,13 +39,13 @@ public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements A
 
     private final MatchmakingIdentifier id;
     private final Association<Player, PlayerIdentifier> player;
-    private final Association<Topic, TopicIdentifier> topic;
+    private @Nullable Association<Topic, TopicIdentifier> topic;
     private final @ElementCollection @MapKeyEnumerated(EnumType.STRING) @MapKeyColumn(name = "language") Map<Language, TopicName> topicNames;
     private final @ElementCollection Set<TopicTitle> topicTitles;
-    private final @Enumerated(EnumType.STRING) TopicCategory topicCategory;
-    private final @Nullable String topicBannerUrl;
-    private final @Nullable String topicPictogramUrl;
-    private final boolean topicOfficial;
+    private @Nullable @Enumerated(EnumType.STRING) TopicCategory topicCategory;
+    private @Nullable String topicBannerUrl;
+    private @Nullable String topicPictogramUrl;
+    private boolean topicOfficial;
     private final int rating;
     private @Enumerated(EnumType.STRING) MatchmakingStatus status = MatchmakingStatus.PREPARING;
     private final Instant createdAt;
@@ -52,18 +55,17 @@ public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements A
     private @Nullable Association<Room, RoomIdentifier> room;
     private @Version Long version;
 
-    public Matchmaking(PlayerIdentifier player, PlayedTopic played, int rating, Instant now) {
+    /** Sans sujet, la recherche est au hasard. */
+    public Matchmaking(PlayerIdentifier player, @Nullable PlayedTopic played, int rating, Instant now) {
         this.id = new MatchmakingIdentifier(UUID.randomUUID());
         this.player = Association.forId(player);
-        this.topic = Association.forId(played.topicId());
-        this.topicNames = new EnumMap<>(played.names());
-        this.topicTitles = new HashSet<>(played.titles());
-        this.topicCategory = played.category();
-        this.topicBannerUrl = played.bannerUrl();
-        this.topicPictogramUrl = played.pictogramUrl();
-        this.topicOfficial = played.official();
+        this.topicNames = new EnumMap<>(Language.class);
+        this.topicTitles = new HashSet<>();
         this.rating = rating;
         this.createdAt = now;
+        if (played != null) {
+            on(played);
+        }
     }
 
     /** Déjà démarrée ou terminée : sans effet, la minute ne repart pas. */
@@ -76,13 +78,35 @@ public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements A
         return this;
     }
 
-    /** Le sujet tel qu'il était au début de la recherche : ce que son écran en montre, même après sa suppression. */
-    public PlayedTopic playedTopic() {
-        return new PlayedTopic(topic.getId(), topicNames, topicCategory, topicBannerUrl, topicPictogramUrl, topicOfficial, topicTitles);
+    /** Le sujet tel qu'il était au début de la recherche : ce que son écran en montre, même après sa suppression. Au hasard, rien avant l'adversaire. */
+    public @Nullable PlayedTopic playedTopic() {
+        return topic == null ? null : new PlayedTopic(topic.getId(), topicNames, topicCategory, topicBannerUrl, topicPictogramUrl, topicOfficial, topicTitles);
     }
 
-    public Matchmaking match(PlayerIdentifier opponent, RoomIdentifier room, Instant now) {
+    /** Un autre joueur choisit cette recherche : un seul l'obtient, et jamais après sa minute. */
+    public Matchmaking requireOpenTo(PlayerIdentifier other, Instant now) {
+        if (player.pointsTo(other)) {
+            throw new OwnMatchmaking();
+        }
+        if (status == MatchmakingStatus.COMPLETED) {
+            throw new OpponentAlreadyFound();
+        }
+        if (!searching(now)) {
+            throw new MatchmakingEnded();
+        }
+        return this;
+    }
+
+    public boolean matchedWith(PlayerIdentifier other) {
+        return opponent != null && opponent.pointsTo(other);
+    }
+
+    /** {@code played} : le sujet du duel ; il ne change que la recherche au hasard. */
+    public Matchmaking match(PlayerIdentifier opponent, PlayedTopic played, RoomIdentifier room, Instant now) {
         end(MatchmakingStatus.COMPLETED, now);
+        if (topic == null) {
+            on(played);
+        }
         this.opponent = Association.forId(opponent);
         this.room = Association.forId(room);
         registerEvent(new MatchmakingMatched(id, player.getId(), startedAt(), room));
@@ -118,6 +142,16 @@ public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements A
     private Instant startedAt() {
         var started = searchStartedAt();
         return started == null ? createdAt : started;
+    }
+
+    private void on(PlayedTopic played) {
+        topic = Association.forId(played.topicId());
+        topicNames.putAll(played.names());
+        topicTitles.addAll(played.titles());
+        topicCategory = played.category();
+        topicBannerUrl = played.bannerUrl();
+        topicPictogramUrl = played.pictogramUrl();
+        topicOfficial = played.official();
     }
 
     private void end(MatchmakingStatus status, Instant now) {

@@ -2,6 +2,7 @@ package com.joutio.contract;
 
 import com.joutio.screen.view.DuelState;
 import com.joutio.screen.view.FeedSignal;
+import com.joutio.screen.view.SearchesSignal;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.core.jackson.ModelResolver;
 import io.swagger.v3.core.util.Json;
@@ -33,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 class OpenApiContract {
 
     /** Les records poussés par STOMP, qu'aucune route ne décrit. */
-    static final List<Class<?>> PUSHED = List.of(FeedSignal.class, DuelState.class);
+    static final List<Class<?>> PUSHED = List.of(FeedSignal.class, DuelState.class, SearchesSignal.class);
 
     /** Ce que lisent le web et le mobile, administration comprise. */
     @Bean

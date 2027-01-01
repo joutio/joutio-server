@@ -90,6 +90,10 @@ public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> im
         return this;
     }
 
+    public int duels() {
+        return wins + draws + losses;
+    }
+
     public boolean opensDay(LocalDate day) {
         return !day.equals(lastActiveDay);
     }
@@ -102,7 +106,7 @@ public class PlayerStatistics extends AbstractAggregateRoot<PlayerStatistics> im
     /** Le compteur d'un badge ; {@code earned} : combien de paliers le joueur a déjà. */
     public int value(BadgeMetric metric, TopicTally topics, int earned) {
         return switch (metric) {
-            case HUMAN_DUELS -> wins + draws + losses;
+            case HUMAN_DUELS -> duels();
             case HUMAN_WINS -> wins;
             case TOPIC_MASTERY -> topics.best();
             case DISTINCT_TOPICS -> topics.played();

@@ -9,55 +9,55 @@ import static org.mockito.Mockito.doReturn;
 import com.joutio.TestcontainersConfiguration;
 import com.joutio.game.identifier.GameIdentifier;
 import com.joutio.game.service.GameService;
+import com.joutio.game.valueobject.BotDifficulty;
 import com.joutio.identity.event.AccountEvent.AccountDeleted;
 import com.joutio.identity.event.AccountEvent.AccountSuspended;
-import com.joutio.identity.identifier.SuspensionIdentifier;
-import com.joutio.identity.valueobject.PremiumSource;
-import com.joutio.identity.valueobject.SuspensionReason;
-import com.joutio.matchmaking.identifier.ChallengeIdentifier;
-import com.joutio.matchmaking.valueobject.RoomOrigin;
-import com.joutio.player.service.BlockService;
-import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
-import com.joutio.presence.identifier.VisitIdentifier;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.modulith.moments.MinuteHasPassed;
-import org.springframework.transaction.support.TransactionTemplate;
-import com.joutio.game.valueobject.BotDifficulty;
 import com.joutio.identity.identifier.AccountIdentifier;
+import com.joutio.identity.identifier.SuspensionIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.identity.valueobject.Email;
+import com.joutio.identity.valueobject.PremiumSource;
+import com.joutio.identity.valueobject.SuspensionReason;
 import com.joutio.matchmaking.aggregate.Matchmaking;
 import com.joutio.matchmaking.aggregate.Room;
+import com.joutio.matchmaking.identifier.ChallengeIdentifier;
 import com.joutio.matchmaking.identifier.MatchmakingIdentifier;
 import com.joutio.matchmaking.identifier.RoomIdentifier;
 import com.joutio.matchmaking.valueobject.MatchmakingStatus;
+import com.joutio.matchmaking.valueobject.RoomOrigin;
 import com.joutio.matchmaking.valueobject.RoomStatus;
 import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.player.service.BlockService;
 import com.joutio.player.service.PlayerService;
+import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
+import com.joutio.presence.identifier.VisitIdentifier;
 import com.joutio.presence.service.VisitService;
 import com.joutio.shared.problem.Problem;
 import com.joutio.shared.valueobject.Language;
 import com.joutio.topic.event.TopicEvent.TopicDeleted;
 import com.joutio.topic.identifier.TopicIdentifier;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.modulith.moments.MinuteHasPassed;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -229,6 +229,96 @@ class MatchmakingTests {
         assertThat(jdbc.sql("select opponent from matchmaking where player = ? and topic = ?").params(ada.id(), topic.id()).query(UUID.class).single()).isEqualTo(bob.id());
         assertThat(List.of(excluded, oldest)).extracting(it -> matchmakings.find(it).orElseThrow().getStatus()).containsOnly(MatchmakingStatus.SEARCHING);
         jdbc.sql("update matchmaking set status = 'CANCELLED' where status = 'SEARCHING' and topic = ?").param(topic.id()).update();
+    }
+
+    /** Une recherche au hasard voit celles des autres tests. */
+    void nobodySearches() {
+        jdbc.sql("update matchmaking set status = 'CANCELLED' where status = 'SEARCHING'").update();
+    }
+
+    @Test
+    void aChosenSearchOpensTheirRoomAtOnceWhateverTheRatings() {
+        rate(bob, 1900);
+        MatchmakingIdentifier search = searching(ada, topic);
+        RoomIdentifier chosen = matchmakings.choose(search, bob);
+        assertThat(room(chosen).players()).containsExactlyInAnyOrder(ada, bob);
+        assertThat(room(chosen).getTopic().pointsTo(topic)).isTrue();
+        assertThat(matchmakings.find(search).orElseThrow().getRoom().pointsTo(chosen)).isTrue();
+        assertThat(matchmakings.choose(search, bob)).isEqualTo(chosen);
+    }
+
+    @Test
+    void onlyOneOfTwoSimultaneousChoicesGetsTheSearch() {
+        for (int i = 0; i < 10; i++) {
+            MatchmakingIdentifier search = searching(ada, topic);
+            List<Object> answers = Stream.of(bob, player()).map(it -> CompletableFuture.supplyAsync(() -> {
+                try {
+                    return (Object) matchmakings.choose(search, it);
+                } catch (Problem refusal) {
+                    return refusal.getBody().getType().toString();
+                }
+            })).toList().stream().map(CompletableFuture::join).toList();
+            assertThat(answers).hasAtLeastOneElementOfType(RoomIdentifier.class).contains("urn:joutio:matchmaking:opponentAlreadyFound");
+        }
+    }
+
+    @Test
+    void aSearchThatEndedOrIsNotOursToChooseIsRefused() {
+        MatchmakingIdentifier search = searching(ada, topic);
+        refused(() -> matchmakings.choose(search, ada), 400, "matchmaking:own");
+        players.updateLanguage(bob, Language.EN);
+        refused(() -> matchmakings.choose(search, bob), 400, "topic:unavailable");
+        PlayerIdentifier blocked = player();
+        forbid(ada, blocked);
+        refused(() -> matchmakings.choose(search, blocked), 404, "matchmaking:notFound");
+        matchmakings.cancel(search, ada);
+        refused(() -> matchmakings.choose(search, player()), 409, "matchmaking:ended");
+    }
+
+    @Test
+    void theOpenSearchesExcludeOneselfTheBlockedAndTheTopicsOneCannotPlay() {
+        nobodySearches();
+        PlayerIdentifier near = player();
+        PlayerIdentifier far = player();
+        PlayerIdentifier blocked = player();
+        PlayerIdentifier foreign = player();
+        rate(far, 1500);
+        rate(near, 700);
+        forbid(blocked, ada);
+        players.updateLanguage(foreign, Language.EN);
+        MatchmakingIdentifier second = searching(far, topic);
+        MatchmakingIdentifier first = searching(near, topic(7));
+        searching(blocked, topic(7));
+        searching(foreign, topic(7));
+        searching(ada, topic(7));
+        assertThat(matchmakings.open(ada, 20)).extracting(Matchmaking::getId).containsExactly(first, second);
+        assertThat(matchmakings.open(ada, 1)).extracting(Matchmaking::getId).containsExactly(first);
+        nobodySearches();
+        assertThat(matchmakings.searchingUntil()).isEmpty();
+    }
+
+    @Test
+    void twoRandomSearchesMeetOnATopicTheyCanBothPlay() {
+        nobodySearches();
+        MatchmakingIdentifier one = searching(ada, null);
+        MatchmakingIdentifier other = searching(bob, null);
+        assertThat(matchmakings.find(one).orElseThrow().getStatus()).isEqualTo(MatchmakingStatus.COMPLETED);
+        RoomIdentifier shared = matchmakings.find(other).orElseThrow().getRoom().getId();
+        TopicIdentifier drawn = room(shared).getTopic().getId();
+        assertThat(jdbc.sql("select count(*) from question where topic = ? and status = 'APPROVED'").param(drawn.id()).query(Integer.class).single()).isGreaterThanOrEqualTo(7);
+        assertThat(matchmakings.find(one).orElseThrow().getTopic().pointsTo(drawn)).isTrue();
+    }
+
+    @Test
+    void aRandomSearchTakesTheTopicOfTheOneItMeets() {
+        nobodySearches();
+        searching(ada, topic);
+        MatchmakingIdentifier random = searching(bob, null);
+        assertThat(matchmakings.find(random).orElseThrow().getTopic().pointsTo(topic)).isTrue();
+        PlayerIdentifier eve = player();
+        MatchmakingIdentifier waiting = searching(eve, null);
+        searching(player(), topic);
+        assertThat(matchmakings.find(waiting).orElseThrow().getTopic().pointsTo(topic)).isTrue();
     }
 
     void forbid(PlayerIdentifier blocker, PlayerIdentifier blocked) {

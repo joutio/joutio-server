@@ -35,7 +35,7 @@ public class MatchmakingScreenService {
         if (search.getOpponent() != null) {
             opponent = duelPlayers.cards(List.of(search.getOpponent().getId())).get(search.getOpponent().getId());
         }
-        return new MatchmakingScreen(search.getId(), TopicItem.of(search.playedTopic(), language),
+        return new MatchmakingScreen(search.getId(), search.playedTopic() == null ? null : TopicItem.of(search.playedTopic(), language),
                 opponent, MatchmakingState.of(search));
     }
 }

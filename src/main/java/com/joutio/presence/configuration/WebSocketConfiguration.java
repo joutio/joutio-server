@@ -4,11 +4,12 @@ import com.joutio.identity.identifier.AccountIdentifier;
 import com.joutio.identity.service.AccountService;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.presence.service.ConnectionService;
+import com.joutio.presence.valueobject.BroadcastQueue;
 import com.joutio.presence.valueobject.PlayerQueue;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.UUID;
-import org.springframework.security.access.AccessDeniedException;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.Ordered;
@@ -22,6 +23,7 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.messaging.access.intercept.AuthorizationChannelInterceptor;
 import org.springframework.security.messaging.access.intercept.MessageMatcherDelegatingAuthorizationManager;
 import org.springframework.security.messaging.context.SecurityContextChannelInterceptor;
@@ -34,7 +36,7 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 
 /**
  * Une connexion par appareil, qui ne fait que recevoir : un joueur agit par HTTP. Le jeton et le compte sont vérifiés au CONNECT ; ensuite, la seule
- * demande acceptée est l'abonnement à ses propres files. Les messages passent par un courtier commun à toutes les instances.
+ * demande acceptée est l'abonnement à ses propres files et à celles de tous. Les messages passent par un courtier commun à toutes les instances.
  */
 @Configuration
 @EnableWebSocketMessageBroker
@@ -84,7 +86,9 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
         registration.interceptors(new TokenInterceptor(), new SecurityContextChannelInterceptor(), new AuthorizationChannelInterceptor(
                 MessageMatcherDelegatingAuthorizationManager.builder()
                         .nullDestMatcher().permitAll()
-                        .simpSubscribeDestMatchers(Arrays.stream(PlayerQueue.values()).map(PlayerQueue::subscription).toArray(String[]::new)).authenticated()
+                        .simpSubscribeDestMatchers(Stream.concat(
+                                Arrays.stream(PlayerQueue.values()).map(PlayerQueue::subscription),
+                                Arrays.stream(BroadcastQueue.values()).map(BroadcastQueue::subscription)).toArray(String[]::new)).authenticated()
                         .anyMessage().denyAll()
                         .build()), new QueueInterceptor());
     }
@@ -115,7 +119,7 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
         }
     }
 
-    /** L'abonnement, déjà autorisé, vise l'adresse du joueur chez le courtier. */
+    /** L'abonnement, déjà autorisé, vise chez le courtier l'adresse du joueur, ou celle de tous. */
     private static class QueueInterceptor implements ChannelInterceptor {
 
         @Override
@@ -123,7 +127,10 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
             StompHeaderAccessor frame = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
             if (frame != null && StompCommand.SUBSCRIBE.equals(frame.getCommand())) {
                 PlayerIdentifier player = new PlayerIdentifier(UUID.fromString(frame.getUser().getName()));
-                frame.setDestination(PlayerQueue.of(frame.getDestination()).address(player));
+                String wanted = frame.getDestination();
+                frame.setDestination(wanted.startsWith(BroadcastQueue.SUBSCRIPTIONS)
+                        ? BroadcastQueue.of(wanted).address()
+                        : PlayerQueue.of(wanted).address(player));
             }
             return message;
         }

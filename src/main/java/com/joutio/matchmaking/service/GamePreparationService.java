@@ -18,7 +18,9 @@ import com.joutio.topic.service.QuestionService;
 import com.joutio.topic.service.TopicService;
 import com.joutio.topic.valueobject.Difficulty;
 import com.joutio.topic.valueobject.TopicRules;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -55,6 +57,13 @@ class GamePreparationService {
 
     boolean playable(TopicIdentifier topic, Collection<PlayerIdentifier> humans) {
         return TopicRules.STANDARD.playable(questions.playable(topic, languages(humans)));
+    }
+
+    /** Un sujet au hasard parmi ceux que ces joueurs peuvent jouer ensemble. */
+    Optional<TopicIdentifier> drawTopic(Collection<PlayerIdentifier> humans) {
+        List<TopicIdentifier> published = new ArrayList<>(topics.published());
+        Collections.shuffle(published);
+        return published.stream().filter(it -> playable(it, humans)).findFirst();
     }
 
     private Set<Language> languages(Collection<PlayerIdentifier> humans) {

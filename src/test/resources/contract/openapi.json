@@ -6708,6 +6708,57 @@
           }
         }
       }
+    },
+    "/api/screens/searches": {
+      "get": {
+        "tags": [
+          "searches-screen-controller"
+        ],
+        "operationId": "searches",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchesScreen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/matchmakings/{matchmakingId}/room": {
+      "post": {
+        "tags": [
+          "matchmaking-controller"
+        ],
+        "operationId": "choose",
+        "parameters": [
+          {
+            "name": "matchmakingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchmakingRoomOpened"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7552,7 +7603,8 @@
         "properties": {
           "topicId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           }
         }
       },
@@ -9771,6 +9823,7 @@
           "challengesBadge",
           "incomingRematch",
           "moderationBadge",
+          "searchingUntil",
           "unreadNotifications"
         ],
         "type": "object",
@@ -9800,6 +9853,11 @@
             "items": {
               "$ref": "#/components/schemas/ShellScreenActiveGame"
             }
+          },
+          "searchingUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -11224,10 +11282,16 @@
         "type": "object",
         "properties": {
           "matchmakingId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "topic": {
-            "$ref": "#/components/schemas/TopicItem"
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicItem"
+              }
+            ]
           },
           "opponent": {
             "nullable": true,
@@ -15314,6 +15378,111 @@
           "sentAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "MatchmakingRoomOpened": {
+        "required": [
+          "roomId"
+        ],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SearchesScreen": {
+        "required": [
+          "searches",
+          "topics"
+        ],
+        "type": "object",
+        "properties": {
+          "searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchesScreenSearchItem"
+            }
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicItem"
+            }
+          }
+        }
+      },
+      "SearchesScreenSearchItem": {
+        "required": [
+          "deadlineAt",
+          "duels",
+          "matchmakingId",
+          "player",
+          "ratingToWin",
+          "startedAt",
+          "title",
+          "topic",
+          "wins"
+        ],
+        "type": "object",
+        "properties": {
+          "matchmakingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "player": {
+            "$ref": "#/components/schemas/DuelPlayerCard"
+          },
+          "title": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EquippedTitleItem"
+              }
+            ]
+          },
+          "topic": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicItem"
+              }
+            ]
+          },
+          "wins": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ratingToWin": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SearchesSignal": {
+        "required": [
+          "searchingUntil"
+        ],
+        "type": "object",
+        "properties": {
+          "searchingUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       }

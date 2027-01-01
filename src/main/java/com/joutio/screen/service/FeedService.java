@@ -1,10 +1,17 @@
 package com.joutio.screen.service;
 
+import com.joutio.chat.event.ChatEvent;
+import com.joutio.chat.event.ChatEvent.ChatDeleted;
+import com.joutio.chat.event.ChatEvent.ChatRead;
+import com.joutio.chat.event.ChatEvent.MessageSent;
+import com.joutio.collection.event.LoadoutEvent;
+import com.joutio.collection.event.OwnedCosmeticEvent;
+import com.joutio.game.event.GameEvent;
 import com.joutio.game.event.GameEvent.GameCancelled;
 import com.joutio.game.event.GameEvent.GameCreated;
 import com.joutio.game.event.GameEvent.GameEnded;
-import com.joutio.game.event.GameEvent;
 import com.joutio.game.event.GameResultEvent;
+import com.joutio.identity.event.AccountEvent;
 import com.joutio.identity.event.AccountEvent.AccountBirthDateUpdated;
 import com.joutio.identity.event.AccountEvent.AccountPremiumExpired;
 import com.joutio.identity.event.AccountEvent.AccountPremiumGranted;
@@ -15,46 +22,12 @@ import com.joutio.identity.event.AccountEvent.AccountStaffRevoked;
 import com.joutio.identity.event.AccountEvent.AccountSuspended;
 import com.joutio.identity.event.AccountEvent.AccountTermsAccepted;
 import com.joutio.identity.event.AccountEvent.SocialProviderLinked;
-import com.joutio.identity.event.AccountEvent;
 import com.joutio.identity.service.AccountService;
 import com.joutio.matchmaking.event.ChallengeEvent;
-import com.joutio.media.event.MediaEvent;
 import com.joutio.matchmaking.event.MatchmakingEvent;
 import com.joutio.matchmaking.event.RoomEvent;
-import com.joutio.notification.event.NotificationEvent;
-import com.joutio.notification.event.NotificationEvent.NotificationCreated;
-import com.joutio.notification.event.NotificationPreferencesEvent;
-import com.joutio.player.event.BlockEvent;
-import com.joutio.player.event.FollowEvent;
-import com.joutio.player.event.PlayerEvent.PlayerBannerUpdated;
-import com.joutio.player.event.PlayerEvent.PlayerBioUpdated;
-import com.joutio.player.event.PlayerEvent.PlayerCountryUpdated;
-import com.joutio.player.event.PlayerEvent.PlayerLanguageUpdated;
-import com.joutio.player.event.PlayerEvent.PlayerPseudonymUpdated;
-import com.joutio.player.event.PlayerEvent;
-import com.joutio.player.identifier.PlayerIdentifier;
-import com.joutio.presence.service.PlayerQueueService;
-import com.joutio.presence.valueobject.PlayerQueue;
-import com.joutio.progression.event.DuelGainsEvent.DuelRecorded;
-import com.joutio.chat.event.ChatEvent;
-import com.joutio.chat.event.ChatEvent.ChatDeleted;
-import com.joutio.chat.event.ChatEvent.ChatRead;
-import com.joutio.chat.event.ChatEvent.MessageSent;
-import com.joutio.collection.event.LoadoutEvent;
-import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
-import com.joutio.collection.event.OwnedCosmeticEvent;
-import com.joutio.screen.view.FeedSignal.Type;
-import com.joutio.screen.view.FeedSignal;
-import com.joutio.topic.event.QuestionEvent;
-import com.joutio.topic.event.QuestionEvent.QuestionDifficultyUpdated;
-import com.joutio.topic.event.TopicEvent.TopicMemberRemoved;
-import com.joutio.topic.event.TopicEvent;
-import com.joutio.topic.event.TopicFollowEvent;
-import com.joutio.topic.service.TopicService;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import com.joutio.matchmaking.service.MatchmakingService;
+import com.joutio.media.event.MediaEvent;
 import com.joutio.moderation.event.BugReportEvent;
 import com.joutio.moderation.event.ContentNoticeDecided;
 import com.joutio.moderation.event.ContentNoticeReceived;
@@ -65,6 +38,37 @@ import com.joutio.moderation.event.QuestionReportEvent;
 import com.joutio.moderation.event.QuestionReportEvent.QuestionReportDismissed;
 import com.joutio.moderation.event.QuestionReportEvent.QuestionReportResolved;
 import com.joutio.moderation.event.QuestionReportEvent.QuestionReported;
+import com.joutio.notification.event.NotificationEvent;
+import com.joutio.notification.event.NotificationEvent.NotificationCreated;
+import com.joutio.notification.event.NotificationPreferencesEvent;
+import com.joutio.player.event.BlockEvent;
+import com.joutio.player.event.FollowEvent;
+import com.joutio.player.event.PlayerEvent;
+import com.joutio.player.event.PlayerEvent.PlayerBannerUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerBioUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerCountryUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerLanguageUpdated;
+import com.joutio.player.event.PlayerEvent.PlayerPseudonymUpdated;
+import com.joutio.player.identifier.PlayerIdentifier;
+import com.joutio.presence.service.BroadcastService;
+import com.joutio.presence.service.PlayerQueueService;
+import com.joutio.presence.valueobject.BroadcastQueue;
+import com.joutio.presence.valueobject.PlayerQueue;
+import com.joutio.progression.event.DuelGainsEvent.DuelRecorded;
+import com.joutio.progression.event.EarnedBadgeEvent.BadgeEarned;
+import com.joutio.screen.view.FeedSignal;
+import com.joutio.screen.view.FeedSignal.Type;
+import com.joutio.screen.view.SearchesSignal;
+import com.joutio.topic.event.QuestionEvent;
+import com.joutio.topic.event.QuestionEvent.QuestionDifficultyUpdated;
+import com.joutio.topic.event.TopicEvent;
+import com.joutio.topic.event.TopicEvent.TopicMemberRemoved;
+import com.joutio.topic.event.TopicFollowEvent;
+import com.joutio.topic.service.TopicService;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -79,6 +83,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 class FeedService {
 
     private final PlayerQueueService messages;
+    private final BroadcastService broadcasts;
+    private final MatchmakingService matchmakings;
     private final TopicService topics;
     private final AccountService accounts;
     private final NotificationsScreenService notifications;
@@ -230,6 +236,12 @@ class FeedService {
     @TransactionalEventListener
     void on(MatchmakingEvent event) {
         signal(event.player(), Type.MATCHMAKINGS, event.matchmaking().id());
+    }
+
+    /** Tous le savent : l'éclair s'allume ou s'éteint, et la liste de ceux qui cherchent se relit. */
+    @TransactionalEventListener(MatchmakingEvent.class)
+    void onSearches() {
+        broadcasts.send(BroadcastQueue.SEARCHES, new SearchesSignal(matchmakings.searchingUntil().orElse(null)));
     }
 
     @TransactionalEventListener

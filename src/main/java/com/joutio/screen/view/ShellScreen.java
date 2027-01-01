@@ -9,10 +9,11 @@ import org.jspecify.annotations.Nullable;
 /**
  * La coque, présente sur tous les onglets : la cloche, la pastille de Social (les défis reçus en attente et les salons de défi pas
  * encore lancés), la pastille Modération (ce qui
- * attend dans les sujets que le joueur gère), la revanche reçue à proposer et les parties en cours à rejoindre, les plus récentes d'abord.
+ * attend dans les sujets que le joueur gère), la revanche reçue à proposer et les parties en cours à rejoindre, les plus récentes d'abord,
+ * et jusqu'à quand quelqu'un cherche un adversaire ({@code null} si personne), ce qui allume l'éclair.
  */
 public record ShellScreen(int unreadNotifications, long challengesBadge, long moderationBadge, @Nullable IncomingRematch incomingRematch,
-                          List<ActiveGame> activeGames) {
+                          List<ActiveGame> activeGames, @Nullable Instant searchingUntil) {
 
     /** Une revanche reçue : qui la propose, sur quel sujet, jusqu'à quand. */
     public record IncomingRematch(ChallengeIdentifier challengeId, PlayerCard challenger, TopicItem topic, Instant expiresAt) {}

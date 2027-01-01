@@ -4,6 +4,7 @@ import com.joutio.game.aggregate.Game;
 import com.joutio.game.service.GameService;
 import com.joutio.matchmaking.aggregate.Challenge;
 import com.joutio.matchmaking.service.ChallengeService;
+import com.joutio.matchmaking.service.MatchmakingService;
 import com.joutio.matchmaking.service.RoomService;
 import com.joutio.moderation.service.QuestionReportService;
 import com.joutio.notification.service.NotificationService;
@@ -39,6 +40,7 @@ public class ShellScreenService {
     private final NotificationService notifications;
     private final ChallengeService challenges;
     private final RoomService rooms;
+    private final MatchmakingService matchmakings;
     private final GameService games;
     private final PlayerService players;
     private final PlayerCardService cards;
@@ -71,7 +73,8 @@ public class ShellScreenService {
                                 TopicItem.of(game.playedTopic(), language),
                                 game.getBot() != null ? null : others.get(opponent(game, me)),
                                 game.getCreatedAt()))
-                        .toList());
+                        .toList(),
+                matchmakings.searchingUntil().orElse(null));
     }
 
     /** La somme des « À traiter » de l'atelier ; rien n'est compté pour qui ne gère aucun sujet. */

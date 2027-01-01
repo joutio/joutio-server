@@ -32,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 import org.jmolecules.ddd.annotation.Service;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.event.annotation.DomainEventHandler;
+import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.moments.MinuteHasPassed;
 import org.springframework.resilience.annotation.Retryable;
@@ -52,15 +53,17 @@ public class MatchmakingService {
     private final VisitService visits;
     private final Clock clock;
 
-    public MatchmakingIdentifier create(PlayerIdentifier player, TopicIdentifier topic) {
-        PlayedTopic played = PlayedTopic.of(published(topic));
+    /** Sans sujet, la recherche est au hasard. */
+    public MatchmakingIdentifier create(PlayerIdentifier player, @Nullable TopicIdentifier topic) {
+        PlayedTopic played = topic == null ? null : PlayedTopic.of(published(topic));
         return matchmakings.save(new Matchmaking(player, played, ratings.of(player).getRating(), clock.instant())).getId();
     }
 
     /** L'écran de la recherche est affiché : elle démarre et le joueur devient appariable. La rappeler ne change rien. */
     public void start(MatchmakingIdentifier id, PlayerIdentifier player) {
         Matchmaking search = own(id, player);
-        if (search.getStatus() == MatchmakingStatus.PREPARING || search.getStatus() == MatchmakingStatus.CANCELLED) {
+        boolean unstarted = search.getStatus() == MatchmakingStatus.PREPARING || search.getStatus() == MatchmakingStatus.CANCELLED;
+        if (unstarted && search.getTopic() != null) {
             published(search.getTopic().getId());
         }
         matchmakings.save(search.start(clock.instant()));
@@ -69,6 +72,39 @@ public class MatchmakingService {
 
     public void cancel(MatchmakingIdentifier id, PlayerIdentifier player) {
         matchmakings.save(own(id, player).cancel(clock.instant()));
+    }
+
+    /**
+     * Un joueur choisit une recherche en cours : leur salon s'ouvre aussitôt. Deux choix simultanés : le second trouve une version plus
+     * récente, recommence, et voit la place prise. Son propre choix répété rend le même salon.
+     */
+    public RoomIdentifier choose(MatchmakingIdentifier id, PlayerIdentifier player) {
+        Instant now = clock.instant();
+        Matchmaking search = matchmakings.findById(id).filter(it -> !blocks.between(player, it.getPlayer().getId())).orElseThrow(MatchmakingNotFound::new);
+        if (search.matchedWith(player)) {
+            return search.getRoom().getId();
+        }
+        PlayerIdentifier searcher = search.requireOpenTo(player, now).getPlayer().getId();
+        PlayedTopic played = topic(search.getTopic(), List.of(searcher, player)).orElseThrow(TopicUnavailable::new);
+        RoomIdentifier room = rooms.open(played.topicId(), RoomOrigin.MATCHMAKING, searcher, player, null);
+        matchmakings.save(search.match(player, played, room, now));
+        return room;
+    }
+
+    /** Les recherches que ce joueur peut choisir, de l'Elo le plus proche au plus éloigné : ni joueur bloqué, ni sujet sans questions dans leurs langues. */
+    @Transactional(readOnly = true)
+    public List<Matchmaking> open(PlayerIdentifier player, int limit) {
+        return matchmakings.findOthers(Association.forId(player), ratings.of(player).getRating(), clock.instant()).stream()
+                .filter(it -> !blocks.between(player, it.getPlayer().getId()))
+                .filter(it -> topic(it.getTopic(), List.of(it.getPlayer().getId(), player)).isPresent())
+                .limit(limit)
+                .toList();
+    }
+
+    /** Jusqu'à quand quelqu'un cherche, si rien ne change ; vide si personne ne cherche. */
+    @Transactional(readOnly = true)
+    public Optional<Instant> searchingUntil() {
+        return matchmakings.findLastDeadline(clock.instant());
     }
 
     /** Essaie d'apparier cette recherche, ou la termine à son échéance. */
@@ -141,15 +177,35 @@ public class MatchmakingService {
             return;
         }
         PlayerIdentifier player = search.getPlayer().getId();
-        TopicIdentifier topic = search.getTopic().getId();
-        matchmakings.findOpponents(search.getTopic(), search.getPlayer(), search.getRating(), MatchmakingRules.STANDARD.ratingGap(), now).stream()
-                .filter(it -> !blocks.between(player, it.getPlayer().getId()) && preparation.playable(topic, List.of(player, it.getPlayer().getId())))
+        opponents(search, now)
+                .filter(it -> !blocks.between(player, it.getPlayer().getId()))
+                .flatMap(other -> topic(search.getTopic() == null ? other.getTopic() : search.getTopic(), List.of(player, other.getPlayer().getId()))
+                        .map(topic -> new Pairing(other, topic)).stream())
                 .findFirst()
-                .ifPresent(other -> {
+                .ifPresent(pairing -> {
+                    Matchmaking other = pairing.other();
                     PlayerIdentifier opponent = other.getPlayer().getId();
-                    RoomIdentifier room = rooms.open(topic, RoomOrigin.MATCHMAKING, opponent, player, null);
-                    matchmakings.save(other.match(player, room, now));
-                    matchmakings.save(search.match(opponent, room, now));
+                    RoomIdentifier room = rooms.open(pairing.topic().topicId(), RoomOrigin.MATCHMAKING, opponent, player, null);
+                    matchmakings.save(other.match(player, pairing.topic(), room, now));
+                    matchmakings.save(search.match(opponent, pairing.topic(), room, now));
                 });
     }
+
+    /** À portée d'Elo : sur le même sujet ou au hasard, et n'importe quelle recherche pour celle qui est au hasard. */
+    private Stream<Matchmaking> opponents(Matchmaking search, Instant now) {
+        int gap = MatchmakingRules.STANDARD.ratingGap();
+        return search.getTopic() == null
+                ? matchmakings.findOthers(search.getPlayer(), search.getRating(), now).stream().filter(it -> Math.abs(it.getRating() - search.getRating()) <= gap)
+                : matchmakings.findOpponents(search.getTopic(), search.getPlayer(), search.getRating(), gap, now).stream();
+    }
+
+    /** Le sujet que ces joueurs joueront : celui qui est choisi, sinon un tiré au hasard ; rien s'ils ne peuvent pas y jouer ensemble. */
+    private Optional<PlayedTopic> topic(@Nullable Association<Topic, TopicIdentifier> chosen, List<PlayerIdentifier> humans) {
+        Optional<TopicIdentifier> topic = chosen == null
+                ? preparation.drawTopic(humans)
+                : Optional.of(chosen.getId()).filter(it -> preparation.playable(it, humans));
+        return topic.flatMap(topics::find).filter(Topic::published).map(PlayedTopic::of);
+    }
+
+    private record Pairing(Matchmaking other, PlayedTopic topic) {}
 }

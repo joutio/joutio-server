@@ -198,6 +198,11 @@ public class TopicService {
         return topics.memberships(Association.forId(me), page);
     }
 
+    @Transactional(readOnly = true)
+    public List<TopicIdentifier> published() {
+        return topics.findByStatus(TopicStatus.PUBLISHED).stream().map(Topic::getId).toList();
+    }
+
     /** Le sujet publié qui porte ce nom dans une langue, sans accents ni casse. */
     @Transactional(readOnly = true)
     public Optional<Topic> publishedNamed(String name) {

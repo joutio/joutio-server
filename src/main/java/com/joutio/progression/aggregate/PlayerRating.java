@@ -28,6 +28,11 @@ public class PlayerRating extends AbstractAggregateRoot<PlayerRating> implements
         this.player = Association.forId(player);
     }
 
+    /** Ce qu'une victoire rapporterait contre un adversaire à cet Elo. */
+    public int gainAgainst(int opponentRating) {
+        return PlayerRatingRules.STANDARD.after(rating, opponentRating, DuelOutcome.WIN) - rating;
+    }
+
     /** Compte un duel classé, contre un adversaire à son Elo d'avant le duel. */
     public PlayerRating played(int opponentRating, DuelOutcome outcome) {
         rating = PlayerRatingRules.STANDARD.after(rating, opponentRating, outcome);

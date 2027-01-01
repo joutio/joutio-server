@@ -1,3 +1,9 @@
+## [0.13.0](https://github.com/joutio/joutio-server/compare/v0.12.0...v0.13.0) (2027-01-01)
+
+### Features
+
+* **matchmaking:** search for one minute and never start a training alone ([76bec7b](https://github.com/joutio/joutio-server/commit/76bec7b580b9067007f17d366443661956f6683c))
+
 ## [0.12.0](https://github.com/joutio/joutio-server/compare/v0.11.0...v0.12.0) (2026-12-31)
 
 ### Features

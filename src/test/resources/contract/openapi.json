@@ -3512,8 +3512,9 @@
             "required": false,
             "schema": {
               "type": "string",
-              "default": "FOLLOWING",
+              "default": "ALL",
               "enum": [
+                "ALL",
                 "FOLLOWING",
                 "FOLLOWERS"
               ]
@@ -9754,6 +9755,7 @@
           "tab": {
             "type": "string",
             "enum": [
+              "ALL",
               "FOLLOWING",
               "FOLLOWERS"
             ]

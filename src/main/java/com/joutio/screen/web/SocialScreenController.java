@@ -23,7 +23,7 @@ class SocialScreenController {
 
     @GetMapping("/api/screens/social")
     SocialScreen social(@RequestAttribute PlayerIdentifier me,
-                        @RequestParam(defaultValue = "FOLLOWING") SocialTab tab,
+                        @RequestParam(defaultValue = "ALL") SocialTab tab,
                         @RequestParam(defaultValue = "") @Size(max = 100) String q,
                         @RequestParam(defaultValue = "PRESENCE") SocialSort sort,
                         @RequestParam(defaultValue = "0") @Min(0) int page,

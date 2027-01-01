@@ -14,12 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jmolecules.ddd.types.Association;
 import org.jmolecules.ddd.types.ValueObject;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Une des deux listes d'un joueur : le pseudonyme de l'autre contient ce texte, sans casse. Sans tri demandé, les groupes de
+ * Une liste d'un joueur : le pseudonyme de l'autre contient ce texte, sans casse. Sans tri demandé, les groupes de
  * {@code first} passent d'abord, dans leur ordre, puis tous les autres ; dans chacun, le suivi le plus récent d'abord.
  */
 public record FollowFilter(FollowSide side, PlayerIdentifier player, String text, List<Set<PlayerIdentifier>> first) implements ValueObject {
@@ -33,23 +34,43 @@ public record FollowFilter(FollowSide side, PlayerIdentifier player, String text
     }
 
     public Specification<Follow> of() {
-        String mine = side == FollowSide.FOLLOWED ? "follower" : "followed";
-        String other = side == FollowSide.FOLLOWED ? "followed" : "follower";
         return (follow, query, criteria) -> {
             if (query.getResultType() == Follow.class) {
-                query.orderBy(ordered(follow, follow.get(other), criteria));
+                query.orderBy(ordered(follow, criteria));
             }
-            Predicate listed = criteria.equal(follow.get(mine), Association.forId(player));
-            return text.isBlank() ? listed : criteria.and(listed, criteria.exists(named(follow.get(other), query, criteria)));
+            Predicate listed = where(follow, criteria, other -> text.isBlank() ? criteria.conjunction() : criteria.exists(named(other, query, criteria)));
+            return side == FollowSide.ALL ? criteria.and(listed, criteria.not(criteria.exists(followedBack(follow, query, criteria)))) : listed;
         };
     }
 
-    private List<Order> ordered(Root<Follow> follow, Expression<?> other, CriteriaBuilder criteria) {
+    /** Le joueur est de ce côté du suivi, et l'autre vérifie cette condition. */
+    private Predicate where(Root<Follow> follow, CriteriaBuilder criteria, Function<Expression<?>, Predicate> condition) {
+        Predicate followed = criteria.and(criteria.equal(follow.get("follower"), Association.forId(player)), condition.apply(follow.get("followed")));
+        Predicate follower = criteria.and(criteria.equal(follow.get("followed"), Association.forId(player)), condition.apply(follow.get("follower")));
+        return switch (side) {
+            case FOLLOWED -> followed;
+            case FOLLOWERS -> follower;
+            case ALL -> criteria.or(followed, follower);
+        };
+    }
+
+    /** Le joueur suit en retour celui qui le suit : c'est son propre suivi qui compte. */
+    private Subquery<Integer> followedBack(Root<Follow> follow, CriteriaQuery<?> query, CriteriaBuilder criteria) {
+        Subquery<Integer> back = query.subquery(Integer.class);
+        Root<Follow> mine = back.from(Follow.class);
+        return back.select(criteria.literal(1)).where(
+                criteria.equal(mine.get("follower"), follow.get("followed")),
+                criteria.equal(mine.get("followed"), follow.get("follower")),
+                criteria.equal(mine.get("follower"), Association.forId(player)));
+    }
+
+    private List<Order> ordered(Root<Follow> follow, CriteriaBuilder criteria) {
         List<Order> orders = new ArrayList<>();
         if (!first.isEmpty()) {
             CriteriaBuilder.Case<Integer> rank = criteria.selectCase();
             for (int i = 0; i < first.size(); i++) {
-                rank = rank.when(other.in(first.get(i).stream().map(Association::<Player, PlayerIdentifier>forId).toList()), i);
+                List<Association<Player, PlayerIdentifier>> group = first.get(i).stream().map(Association::<Player, PlayerIdentifier>forId).toList();
+                rank = rank.when(where(follow, criteria, other -> other.in(group)), i);
             }
             orders.add(criteria.asc(rank.otherwise(first.size())));
         }

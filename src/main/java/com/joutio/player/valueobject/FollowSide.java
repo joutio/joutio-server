@@ -1,4 +1,4 @@
 package com.joutio.player.valueobject;
 
-/** Les deux listes d'un joueur : ceux qu'il suit, ceux qui le suivent. */
-public enum FollowSide {FOLLOWED, FOLLOWERS}
+/** Les listes d'un joueur : ceux qu'il suit, ceux qui le suivent, et les deux ensemble, chacun une seule fois. */
+public enum FollowSide {FOLLOWED, FOLLOWERS, ALL}

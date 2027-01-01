@@ -21,7 +21,7 @@ class SocialScreenTests extends PlayersScreenTestSupport {
 
         JsonNode social = screen(ada, "social");
 
-        assertThat(social.path("tab").asString()).isEqualTo("FOLLOWING");
+        assertThat(social.path("tab").asString()).isEqualTo("ALL");
         assertThat(social.path("following").asInt()).isEqualTo(1);
         assertThat(social.path("followers").asInt()).isZero();
         JsonNode row = social.path("players").path("content").path(0);
@@ -45,6 +45,29 @@ class SocialScreenTests extends PlayersScreenTestSupport {
         assertThat(social.path("players").path("totalElements").asInt()).isEqualTo(2);
         assertThat(social.path("players").path("content").path(0).path("player").path("playerId").asString())
                 .isEqualTo(second.id().toString());
+    }
+
+    /** Le suivi mutuel compte une fois, à la date du mien. */
+    @Test
+    void allThePlayersListsBothSidesAndAMutualFollowOnce() throws Exception {
+        PlayerIdentifier ada = player();
+        PlayerIdentifier mutual = player(unique("Mutual"));
+        PlayerIdentifier follower = player(unique("Follower"));
+        PlayerIdentifier followed = player(unique("Followed"));
+        follows.follow(ada, mutual);
+        follows.follow(follower, ada);
+        follows.follow(ada, followed);
+        follows.follow(mutual, ada);
+        connect(follower);
+
+        assertThat(ids(screen(ada, "social?sort=RECENT"))).containsExactly(followed.id().toString(), follower.id().toString(), mutual.id().toString());
+        assertThat(ids(screen(ada, "social"))).containsExactly(follower.id().toString(), followed.id().toString(), mutual.id().toString());
+        assertThat(screen(ada, "social").path("players").path("totalElements").asInt()).isEqualTo(3);
+        assertThat(ids(screen(ada, "social?q=follower"))).containsExactly(follower.id().toString());
+    }
+
+    private static List<String> ids(JsonNode social) {
+        return social.path("players").path("content").valueStream().map(it -> it.path("player").path("playerId").asString()).toList();
     }
 
     @Test

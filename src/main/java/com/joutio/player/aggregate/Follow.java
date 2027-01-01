@@ -32,6 +32,11 @@ public class Follow extends AbstractAggregateRoot<Follow> implements AggregateRo
         registerEvent(new PlayerFollowed(id, follower, followed));
     }
 
+    /** L'autre joueur de ce suivi. */
+    public PlayerIdentifier other(PlayerIdentifier player) {
+        return follower.pointsTo(player) ? followed.getId() : follower.getId();
+    }
+
     /** Annonce la fin du suivi ; le service l'efface ensuite. */
     public Follow end() {
         registerEvent(new PlayerUnfollowed(id, follower.getId(), followed.getId()));

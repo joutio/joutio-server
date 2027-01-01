@@ -26,7 +26,6 @@ import com.joutio.notification.event.NotificationEvent.NotificationCreated;
 import com.joutio.notification.event.NotificationPreferencesEvent;
 import com.joutio.player.event.BlockEvent;
 import com.joutio.player.event.FollowEvent;
-import com.joutio.player.event.PlayerEvent.PlayerAutoTrainUpdated;
 import com.joutio.player.event.PlayerEvent.PlayerBannerUpdated;
 import com.joutio.player.event.PlayerEvent.PlayerBioUpdated;
 import com.joutio.player.event.PlayerEvent.PlayerCountryUpdated;
@@ -101,8 +100,8 @@ class FeedService {
         signal(event.player(), Type.PROFILE);
     }
 
-    @TransactionalEventListener({PlayerLanguageUpdated.class, PlayerAutoTrainUpdated.class})
-    void onSettings(PlayerEvent event) {
+    @TransactionalEventListener
+    void on(PlayerLanguageUpdated event) {
         signal(event.player(), Type.SETTINGS);
     }
 

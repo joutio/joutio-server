@@ -53,7 +53,6 @@ public class SettingsScreenService {
                 account.getBirthDate(),
                 account.premium(clock.instant()).map(premium -> new PremiumItem(premium.getUntil())).orElse(null),
                 player.map(Player::getLanguage).orElse(Language.FR),
-                player.map(Player::isAutoTrainOnTimeout).orElse(true),
                 preferences.disabled(me),
                 build.getVersion());
     }

@@ -22,17 +22,10 @@ class SettingsController {
 
     record UpdatePlayerLanguageRequest(@NotNull Language language) {}
 
-    record UpdatePlayerAutoTrainRequest(@NotNull Boolean enabled) {}
-
     private final PlayerService players;
 
     @PutMapping("/language")
     void language(@RequestAttribute PlayerIdentifier me, @Valid @RequestBody UpdatePlayerLanguageRequest request) {
         players.updateLanguage(me, request.language());
-    }
-
-    @PutMapping("/auto-train")
-    void autoTrain(@RequestAttribute PlayerIdentifier me, @Valid @RequestBody UpdatePlayerAutoTrainRequest request) {
-        players.updateAutoTrain(me, request.enabled());
     }
 }

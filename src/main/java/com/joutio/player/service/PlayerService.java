@@ -72,10 +72,6 @@ public class PlayerService {
         change(id, player -> player.updateLanguage(language));
     }
 
-    public void updateAutoTrain(PlayerIdentifier id, boolean enabled) {
-        change(id, player -> player.updateAutoTrain(enabled));
-    }
-
     @Transactional(readOnly = true)
     public Optional<Player> find(PlayerIdentifier id) {
         return players.findById(id);

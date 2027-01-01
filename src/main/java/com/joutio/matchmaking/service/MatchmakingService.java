@@ -14,6 +14,8 @@ import com.joutio.matchmaking.valueobject.MatchmakingStatus;
 import com.joutio.matchmaking.valueobject.RoomOrigin;
 import com.joutio.player.identifier.PlayerIdentifier;
 import com.joutio.player.service.BlockService;
+import com.joutio.presence.event.VisitEvent.PlayerWentOffline;
+import com.joutio.presence.service.VisitService;
 import com.joutio.progression.service.PlayerRatingService;
 import com.joutio.shared.exception.ConcurrentChange;
 import com.joutio.topic.aggregate.Topic;
@@ -47,6 +49,7 @@ public class MatchmakingService {
     private final PlayerRatingService ratings;
     private final BlockService blocks;
     private final TopicService topics;
+    private final VisitService visits;
     private final Clock clock;
 
     public MatchmakingIdentifier create(PlayerIdentifier player, TopicIdentifier topic) {
@@ -86,11 +89,17 @@ public class MatchmakingService {
         return matchmakings.findByStatus(MatchmakingStatus.SEARCHING).stream().map(Matchmaking::getId).toList();
     }
 
+    /** Personne n'est apparié à un joueur parti : sa recherche s'arrête, sauf s'il est revenu entre-temps. */
+    @ApplicationModuleListener
+    void on(PlayerWentOffline event) {
+        if (!visits.online(event.player())) {
+            cancelAll(event.player());
+        }
+    }
+
     @ApplicationModuleListener
     void on(AccountDeleted event) {
-        Stream.of(MatchmakingStatus.PREPARING, MatchmakingStatus.SEARCHING)
-                .flatMap(status -> matchmakings.findByStatusAndPlayer(status, Association.forId(new PlayerIdentifier(event.account().id()))).stream())
-                .forEach(it -> matchmakings.save(it.cancel(clock.instant())));
+        cancelAll(new PlayerIdentifier(event.account().id()));
     }
 
     @ApplicationModuleListener
@@ -105,6 +114,12 @@ public class MatchmakingService {
         matchmakings.findByStatusAndCreatedAtBefore(MatchmakingStatus.PREPARING, MatchmakingRules.STANDARD.abandonedBefore(clock.instant()))
                 .forEach(it -> matchmakings.save(it.cancel(clock.instant())));
         matchmakings.deleteEndedBefore(EndedRules.STANDARD.forgottenBefore(clock.instant()));
+    }
+
+    private void cancelAll(PlayerIdentifier player) {
+        Stream.of(MatchmakingStatus.PREPARING, MatchmakingStatus.SEARCHING)
+                .flatMap(status -> matchmakings.findByStatusAndPlayer(status, Association.forId(player)).stream())
+                .forEach(it -> matchmakings.save(it.cancel(clock.instant())));
     }
 
     private Matchmaking own(MatchmakingIdentifier id, PlayerIdentifier player) {

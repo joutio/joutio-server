@@ -17,6 +17,4 @@ public sealed interface PlayerEvent extends DomainEvent {
     record PlayerBannerUpdated(PlayerIdentifier player) implements PlayerEvent {}
 
     record PlayerLanguageUpdated(PlayerIdentifier player) implements PlayerEvent {}
-
-    record PlayerAutoTrainUpdated(PlayerIdentifier player) implements PlayerEvent {}
 }

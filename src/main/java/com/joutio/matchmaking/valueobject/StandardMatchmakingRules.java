@@ -5,7 +5,7 @@ import java.time.Instant;
 
 class StandardMatchmakingRules implements MatchmakingRules {
 
-    private static final Duration SEARCH = Duration.ofSeconds(10);
+    private static final Duration SEARCH = Duration.ofMinutes(1);
     private static final Duration PREPARATION = Duration.ofMinutes(1);
     private static final int RATING_GAP = 400;
 

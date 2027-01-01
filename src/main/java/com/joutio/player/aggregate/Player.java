@@ -1,6 +1,5 @@
 package com.joutio.player.aggregate;
 
-import com.joutio.player.event.PlayerEvent.PlayerAutoTrainUpdated;
 import com.joutio.player.event.PlayerEvent.PlayerBannerUpdated;
 import com.joutio.player.event.PlayerEvent.PlayerBioUpdated;
 import com.joutio.player.event.PlayerEvent.PlayerCountryUpdated;
@@ -31,7 +30,6 @@ public class Player extends AbstractAggregateRoot<Player> implements AggregateRo
     private @Nullable Country country;
     private @Nullable Banner banner;
     private @Enumerated(EnumType.STRING) Language language = Language.FR;
-    private boolean autoTrainOnTimeout = true;
     private @Version Long version;
 
     public Player(PlayerIdentifier id, Pseudonym pseudonym) {
@@ -76,15 +74,6 @@ public class Player extends AbstractAggregateRoot<Player> implements AggregateRo
         if (next != language) {
             language = next;
             registerEvent(new PlayerLanguageUpdated(id));
-        }
-        return this;
-    }
-
-    /** Jouer contre le bot quand aucun adversaire n'est trouvé. */
-    public Player updateAutoTrain(boolean enabled) {
-        if (enabled != autoTrainOnTimeout) {
-            autoTrainOnTimeout = enabled;
-            registerEvent(new PlayerAutoTrainUpdated(id));
         }
         return this;
     }

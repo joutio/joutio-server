@@ -28,7 +28,7 @@ import java.time.Instant;
 import java.util.*;
 
 /**
- * Un joueur cherche un adversaire sur un sujet, pendant dix secondes. La recherche est créée en préparation, puis démarrée
+ * Un joueur cherche un adversaire sur un sujet, pendant une minute. La recherche est créée en préparation, puis démarrée
  * par son écran une fois affiché : avant cela, elle n'a ni échéance ni adversaire possible.
  */
 @Getter
@@ -66,7 +66,7 @@ public class Matchmaking extends AbstractAggregateRoot<Matchmaking> implements A
         this.createdAt = now;
     }
 
-    /** Déjà démarrée ou terminée : sans effet, les dix secondes ne repartent pas. */
+    /** Déjà démarrée ou terminée : sans effet, la minute ne repart pas. */
     public Matchmaking start(Instant now) {
         if (status == MatchmakingStatus.PREPARING) {
             status = MatchmakingStatus.SEARCHING;

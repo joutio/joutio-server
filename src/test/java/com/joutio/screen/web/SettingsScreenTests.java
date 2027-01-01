@@ -30,7 +30,6 @@ class SettingsScreenTests extends PlayersScreenTestSupport {
         accounts.link(new AccountIdentifier(me.id()), SocialProvider.GOOGLE);
         accounts.updateBirthDate(new AccountIdentifier(me.id()), LocalDate.of(2000, 5, 17));
         players.updateLanguage(me, Language.EN);
-        players.updateAutoTrain(me, false);
         preferences.disable(me, NotificationCategory.ROOM);
 
         JsonNode screen = screen(me, "settings");
@@ -40,7 +39,6 @@ class SettingsScreenTests extends PlayersScreenTestSupport {
         assertThat(screen.path("birthDate").asString()).isEqualTo("2000-05-17");
         assertThat(screen.path("premium").isNull()).isTrue();
         assertThat(screen.path("language").asString()).isEqualTo("en");
-        assertThat(screen.path("autoTrainOnTimeout").asBoolean()).isFalse();
         assertThat(screen.path("disabledNotificationCategories")).extracting(JsonNode::asString).containsExactly("ROOM");
     }
 

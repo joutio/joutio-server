@@ -168,6 +168,20 @@ class MatchmakingTests {
     }
 
     @Test
+    void aPlayerWhoLostTheConnectionStopsSearching() {
+        MatchmakingIdentifier search = searching(ada, topic);
+        MatchmakingIdentifier prepared = matchmakings.create(ada, topic);
+        wentOffline(ada);
+        assertThat(matchmakings.find(search).orElseThrow().getStatus()).isEqualTo(MatchmakingStatus.SEARCHING);
+        doReturn(false).when(presence).online(ada);
+        wentOffline(ada);
+        assertThat(List.of(search, prepared)).extracting(it -> matchmakings.find(it).orElseThrow().getStatus()).containsOnly(MatchmakingStatus.CANCELLED);
+        MatchmakingIdentifier other = searching(bob, topic);
+        assertThat(matchmakings.find(other).orElseThrow().getStatus()).isEqualTo(MatchmakingStatus.SEARCHING);
+        matchmakings.cancel(other, bob);
+    }
+
+    @Test
     void onlyThePlayersWhoEnteredAreInTheRoom() {
         RoomIdentifier id = accepted();
         assertThat(rooms.present(List.of(ada, bob))).isEmpty();

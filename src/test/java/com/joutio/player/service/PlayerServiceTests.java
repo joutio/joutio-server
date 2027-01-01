@@ -53,7 +53,6 @@ class PlayerServiceTests {
         Player player = players.find(register(scenario)).orElseThrow();
         assertThat(player.getPseudonym()).isEqualTo(Pseudonym.proposedFor(player.getId(), 0));
         assertThat(player.getLanguage()).isEqualTo(Language.FR);
-        assertThat(player.isAutoTrainOnTimeout()).isTrue();
         assertThat(player.getBio()).isNull();
     }
 

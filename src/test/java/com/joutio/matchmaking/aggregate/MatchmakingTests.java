@@ -21,25 +21,25 @@ class MatchmakingTests {
     void aSearchStartsWhenItsScreenAsksAndOnlyOnce() {
         assertThat(search.getStatus()).isEqualTo(MatchmakingStatus.PREPARING);
         assertThat(search.searching(NOW)).isFalse();
-        assertThat(search.expire(NOW.plusSeconds(60)).getStatus()).isEqualTo(MatchmakingStatus.PREPARING);
+        assertThat(search.expire(NOW.plusSeconds(120)).getStatus()).isEqualTo(MatchmakingStatus.PREPARING);
         search.start(NOW.plusSeconds(3)).start(NOW.plusSeconds(8));
-        assertThat(search.getDeadlineAt()).isEqualTo(NOW.plusSeconds(13));
+        assertThat(search.getDeadlineAt()).isEqualTo(NOW.plusSeconds(63));
     }
 
     @Test
-    void aSearchLastsTenSeconds() {
+    void aSearchLastsOneMinute() {
         search.start(NOW);
-        assertThat(search.searching(NOW.plusMillis(9_999))).isTrue();
-        assertThat(search.expire(NOW.plusMillis(9_999)).getStatus()).isEqualTo(MatchmakingStatus.SEARCHING);
-        assertThat(search.searching(NOW.plusSeconds(10))).isFalse();
-        assertThat(search.expire(NOW.plusSeconds(10)).getStatus()).isEqualTo(MatchmakingStatus.EXPIRED);
+        assertThat(search.searching(NOW.plusMillis(59_999))).isTrue();
+        assertThat(search.expire(NOW.plusMillis(59_999)).getStatus()).isEqualTo(MatchmakingStatus.SEARCHING);
+        assertThat(search.searching(NOW.plusSeconds(60))).isFalse();
+        assertThat(search.expire(NOW.plusSeconds(60)).getStatus()).isEqualTo(MatchmakingStatus.EXPIRED);
     }
 
     @Test
     void anEndedSearchIgnoresCancelAndExpiry() {
         search.start(NOW);
         search.match(new PlayerIdentifier(UUID.randomUUID()), new RoomIdentifier(UUID.randomUUID()), NOW);
-        search.cancel(NOW).expire(NOW.plusSeconds(20));
+        search.cancel(NOW).expire(NOW.plusSeconds(70));
         assertThat(search.getStatus()).isEqualTo(MatchmakingStatus.COMPLETED);
     }
 }

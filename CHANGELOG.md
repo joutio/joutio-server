@@ -1,3 +1,9 @@
+## [0.15.0](https://github.com/joutio/joutio-server/compare/v0.14.0...v0.15.0) (2027-01-01)
+
+### Features
+
+* **matchmaking:** choose a searching player and search on a random topic ([a061793](https://github.com/joutio/joutio-server/commit/a061793a2df65ea053a49269607f89e5d260ce36))
+
 ## [0.14.0](https://github.com/joutio/joutio-server/compare/v0.13.0...v0.14.0) (2027-01-01)
 
 ### Features
